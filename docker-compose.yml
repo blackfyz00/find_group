@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  # === Database (PostgreSQL для production) ===
+  db:
+    image: postgres:16
+    container_name: project_t-db
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    volumes:
+      - projects_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    env_file: ./backend/.env.back
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U project_t_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - project_t-network
+    profiles:
+      - production  # Запускается только с флагом --profile production
+
+volumes:
+  projects_data:
+
+networks:
+  project_t-network:
+    driver: bridge

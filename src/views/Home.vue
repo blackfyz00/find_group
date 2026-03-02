@@ -1,67 +1,82 @@
 <template>
-<div class="main-header to_center">
-<h1>Мои группы</h1>
-</div>
+  <div class="main-header to_center">
+    <h1>Мои группы</h1>
+  </div>
 
-<!-- <div class="to_right_up small">
-  <img :src="'https://pbs.twimg.com/profile_images/1760235806671659008/VTKfkPZ4_400x400.jpg'" />
-</div> -->
-
-
-<!-- Контейнер для сетки карточек -->
-<div class="my-rooms-grid">
-  <div 
-    v-for="card in cards" 
-    :key="card.id" 
-    class="t-card-wrapper"
-  >
+  <div class="my-rooms-grid">
+    <!-- v-for теперь работает с массивом из API -->
     <div 
-      class="t-card"
-      @click="openRoom(card.id)"
+      v-for="card in cards" 
+      :key="card.id" 
+      class="t-card-wrapper"
     >
-      <!-- Блок с изображением -->
-      <div class="card-image-container">
-        <img 
-          :src="card.image || 'https://hdpic.club/uploads/posts/2021-12/1640345203_4-hdpic-club-p-samolet-letit-vektor-foto-7.jpg'" 
-          alt="Group cover" 
-          class="card-image"
-        />
-        <!-- Желтый акцент (фирменный стиль) -->
-        <div class="card-status-dot"></div>
-      </div>
+      <div 
+        class="t-card"
+        @click="openRoom(card.id)"
+      >
+        <div class="card-image-container">
+          <!-- Заменили card.image на card.image_url -->
+          <img 
+            :src="card.image_url" 
+            alt="Group cover" 
+            class="card-image"
+          />
+          <div class="card-status-dot"></div>
+        </div>
 
-      <!-- Контент карточки -->
-      <div class="card-content">
-        <h3 class="card-title">{{ card.name }}</h3>
-        <span class="card-subtitle">Отправьтесь к путешествию</span>
+        <div class="card-content">
+          <h3 class="card-title">{{ card.name }}</h3>
+          <!-- Можно выводить описание, если оно есть -->
+          <span class="card-subtitle">{{ card.description || 'Отправьтесь к путешествию' }}</span>
+        </div>
       </div>
     </div>
   </div>
-</div>
 </template>
 
 <script setup lang="ts">
+import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 
-// 1. Инициализируем роутер через хук (стандарт для Composition API)
 const router = useRouter();
 
-// 2. Описываем интерфейс
-interface Card {
+// 1. Интерфейс теперь полностью совпадает с RoomOut (Backend)
+interface Room {
   id: number;
   name: string;
-  image?: string
+  description?: string;
+  currency: string;
+  created_at: string;
+  image_url?: string; // Поле из бэкенда
 }
-// 3. Создаем чистый массив объектов Card
-const cards: Card[] = [
-  { id: 1, name: "firstroom" },
-  { id: 2, name: "secondroom" }
-];
 
-// 4. Исправляем функцию перехода
+// 2. Делаем массив реактивным (сначала пустой)
+const cards = ref<Room[]>([]);
+
+// 3. Функция для запроса данных
+const fetchRooms = async () => {
+  try {
+    // В MVP пока хардкодим user_id = 1
+    const userId = 1; 
+    const response = await fetch(`http://localhost:8000/users/${userId}/rooms`);
+    
+    if (!response.ok) throw new Error('Ошибка при загрузке');
+    
+    cards.value = await response.json();
+  } catch (error) {
+    console.error("Не удалось получить список комнат:", error);
+  }
+};
+
+// 4. Вызываем загрузку при монтировании компонента
+onMounted(() => {
+  fetchRooms();
+});
+
 const openRoom = (id: number) => {
   router.push(`/room/${id}`);
 };
+
 </script>
 
 

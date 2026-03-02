@@ -48,34 +48,35 @@
     <div class="chat-section">
       <div class="chat-header">
         <h3>Активность</h3>
-        <span class="chat-count">{{ newMessagesCount }} новых</span>
+        <span class="chat-count">{{ newMessagesCount }} сообщений</span>
       </div>
 
       <div class="chat-messages">
-        <div class="message system">
-          <span>📊 Бюджет на месяц обновлен</span>
-        </div>
-
-        <div class="message left">
-          <div class="avatar">А</div>
-          <div class="bubble">
-            <p>Оплатил интернет, 900 ₽</p>
-            <span class="time">14:20</span>
+        <!-- Только динамические сообщения из базы -->
+        <div 
+          v-for="msg in messages" 
+          :key="msg.id" 
+          :class="['message', msg.user_id === 1 ? 'right' : 'left']"
+        >
+          <div v-if="msg.user_id !== 1" class="avatar">
+            {{ msg.username?.[0] || '?' }}
+          </div>
+          <div :class="['bubble', msg.user_id === 1 ? 'yellow' : '']">
+            <p>{{ msg.content }}</p>
+            <span class="time">{{ new Date(msg.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }}</span>
           </div>
         </div>
-
-        <div class="message right">
-          <div class="bubble yellow">
-            <p>Принято, добавил в расходы</p>
-            <span class="time">14:22</span>
-          </div>
+        
+        <div v-if="messages.length === 0" class="message system">
+          <span>Тут пока пусто. Будьте первым!</span>
         </div>
-
+        
         <div class="chat-spacer"></div>
       </div>
-    </div>
-  </div>
+    </div> <!-- Закрывает chat-section -->
+  </div> <!-- Закрывает room-container -->
 </template>
+
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
@@ -85,10 +86,15 @@ const router = useRouter();
 const route = useRoute();
 const roomId = computed(() => route.params.id as string);
 
-const roomName = ref('Квартира');
-const currentAmount = ref(85000);
-const maxAmount = ref(150000);
+// Основные данные комнаты
+const roomName = ref('Загрузка...');
+const currentAmount = ref(0);
+const maxAmount = ref(0);
 const currency = ref('RUB');
+
+// Список сообщений (теперь реактивный)
+const messages = ref<any[]>([]); 
+const newMessagesCount = computed(() => messages.value.length);
 
 const formatCurrency = (value: number) =>
   new Intl.NumberFormat('ru-RU', {
@@ -103,31 +109,36 @@ const radius = 130;
 const circumference = 2 * Math.PI * radius;
 
 const circleOffset = computed(() => {
+  if (maxAmount.value === 0) return circumference;
   const progress = Math.min(currentAmount.value / maxAmount.value, 1);
   return circumference - progress * circumference;
 });
 
 const goBack = () => router.back();
 
-const goToBreakdown = () => {
-  router.push(`/room/${roomId.value}/breakdown`);
-};
-
-const newMessagesCount = ref(12);
-
 const loadRoomData = async () => {
   try {
-    const res = await fetch(`/api/rooms/${roomId.value}`);
-    if (!res.ok) throw new Error('Network response was not ok');
+    // ВАЖНО: Убедись, что путь совпадает с твоим FastAPI (например, http://localhost:8000/rooms/...)
+    const res = await fetch(`http://localhost:8000/rooms/${roomId.value}`);
+    if (!res.ok) throw new Error('Комната не найдена');
+    
     const data = await res.json();
 
+    // Мапим данные из RoomDetailOut
     roomName.value = data.name;
-    currentAmount.value = data.budget.current;
-    maxAmount.value = data.budget.limit;
-    currency.value = data.budget.currency;
+    currentAmount.value = Number(data.current_budget); // Сумма из взносов
+    maxAmount.value = Number(data.goal_amount);       // Цель (50к или 150к)
+    currency.value = data.currency;
+    messages.value = data.messages; // Последние сообщения чата
+
   } catch (err) {
-    console.warn('API unavailable → using mock data', err);
+    console.error('Ошибка загрузки данных:', err);
   }
+};
+
+const goToBreakdown = () => {
+  // Переход на страницу деталей (расшифровка трат)
+  router.push(`/room/${roomId.value}/breakdown`);
 };
 
 onMounted(loadRoomData);
