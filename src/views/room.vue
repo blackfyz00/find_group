@@ -1,27 +1,27 @@
 <template>
   <div class="room-container">
-    
-    <!-- 1. Верхняя панель с кнопкой добавления -->
+    <!-- Верхняя панель -->
     <div class="top-bar">
-      <button class="back-btn" @click="goBack">←</button>
-      <h2 class="room-title">Квартира</h2>
-      
-      <!-- Кнопка добавления бюджета (справа сверху) -->
-      <button class="add-budget-btn" @click="openModal" title="Добавить расход">
-        <span>➕</span>
-      </button>
+      <button class="back-btn" @click="goBack" aria-label="Назад">←</button>
+      <h2 class="room-title">{{ roomName }}</h2>
     </div>
 
-    <!-- 2. Центральный круг с суммой (Визуализация) -->
+    <!-- Центральный круг с бюджетом -->
     <div class="center-visualizer">
-      <div class="amount-circle">
+      <div
+        class="amount-circle"
+        @click="goToBreakdown"
+        role="button"
+        tabindex="0"
+        @keydown.enter="goToBreakdown"
+      >
         <div class="circle-content">
           <span class="label">Бюджет</span>
           <span class="amount">{{ formattedAmount }}</span>
-          <span class="sub-amount">из 150 000 ₽</span>
+          <span class="sub-amount">из {{ formatCurrency(maxAmount) }}</span>
         </div>
-        <!-- Декоративное кольцо (прогресс) -->
-        <svg class="progress-ring" width="280" height="280">
+
+        <svg class="progress-ring" width="280" height="280" aria-hidden="true">
           <circle
             class="progress-ring__circle-bg"
             stroke-width="12"
@@ -44,102 +44,111 @@
       <p class="visualizer-hint">Нажмите на круг для деталей</p>
     </div>
 
-    <!-- 3. Чат (снизу) -->
+    <!-- Чат / активность -->
     <div class="chat-section">
       <div class="chat-header">
         <h3>Активность</h3>
-        <span class="chat-count">12 новых</span>
+        <span class="chat-count">{{ newMessagesCount }} новых</span>
       </div>
-      
+
       <div class="chat-messages">
-        <!-- Сообщение системы -->
         <div class="message system">
           <span>📊 Бюджет на месяц обновлен</span>
         </div>
 
-        <!-- Сообщение собеседника -->
         <div class="message left">
-          <div class="avatar">A</div>
+          <div class="avatar">А</div>
           <div class="bubble">
-            <p>Оплатил интернет, 900р</p>
+            <p>Оплатил интернет, 900 ₽</p>
             <span class="time">14:20</span>
           </div>
         </div>
 
-        <!-- Мое сообщение -->
         <div class="message right">
           <div class="bubble yellow">
             <p>Принято, добавил в расходы</p>
             <span class="time">14:22</span>
           </div>
         </div>
-        
-        <!-- Заглушка для скролла -->
-        <div style="height: 20px;"></div>
+
+        <div class="chat-spacer"></div>
       </div>
     </div>
-
-    <!-- Модалка (заготовка) -->
-    <div v-if="isModalOpen" class="modal-overlay" @click="closeModal">
-      <div class="modal-content" @click.stop>
-        <h3>Добавить расход</h3>
-        <p>Здесь будет форма...</p>
-        <button class="t-button" @click="closeModal">Закрыть</button>
-      </div>
-    </div>
-
   </div>
 </template>
 
 <script setup lang="ts">
-// Пока заглушка, логику напишем во втором заходе
-import { ref, computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, computed, onMounted } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
 
 const router = useRouter();
-const isModalOpen = ref(false);
+const route = useRoute();
+const roomId = computed(() => route.params.id as string);
 
-// Данные для демонстрации
-const currentAmount = 85000;
-const maxAmount = 150000;
+const roomName = ref('Квартира');
+const currentAmount = ref(85000);
+const maxAmount = ref(150000);
+const currency = ref('RUB');
 
-const formattedAmount = computed(() => {
-  return new Intl.NumberFormat('ru-RU').format(currentAmount) + ' ₽';
-});
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat('ru-RU', {
+    style: 'currency',
+    currency: currency.value,
+    maximumFractionDigits: 0,
+  }).format(value);
 
-// Расчет обводки круга (SVG)
+const formattedAmount = computed(() => formatCurrency(currentAmount.value));
+
 const radius = 130;
 const circumference = 2 * Math.PI * radius;
-const progress = currentAmount / maxAmount;
+
 const circleOffset = computed(() => {
-  return circumference - (progress * circumference);
+  const progress = Math.min(currentAmount.value / maxAmount.value, 1);
+  return circumference - progress * circumference;
 });
 
 const goBack = () => router.back();
-const openModal = () => isModalOpen.value = true;
-const closeModal = () => isModalOpen.value = false;
+
+const goToBreakdown = () => {
+  router.push(`/room/${roomId.value}/breakdown`);
+};
+
+const newMessagesCount = ref(12);
+
+const loadRoomData = async () => {
+  try {
+    const res = await fetch(`/api/rooms/${roomId.value}`);
+    if (!res.ok) throw new Error('Network response was not ok');
+    const data = await res.json();
+
+    roomName.value = data.name;
+    currentAmount.value = data.budget.current;
+    maxAmount.value = data.budget.limit;
+    currency.value = data.budget.currency;
+  } catch (err) {
+    console.warn('API unavailable → using mock data', err);
+  }
+};
+
+onMounted(loadRoomData);
 </script>
 
 <style scoped>
-/* Контейнер страницы */
 .room-container {
   display: flex;
   flex-direction: column;
   height: 100vh;
   padding: 20px;
-  padding-bottom: 100px; /* Отступ под нижнее меню */
-  position: relative;
+  padding-bottom: 100px;
   background-color: var(--t-white);
   color: var(--t-black);
 }
 
-/* --- 1. Верхняя панель --- */
 .top-bar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   margin-bottom: 20px;
-  position: relative;
 }
 
 .room-title {
@@ -152,61 +161,35 @@ const closeModal = () => isModalOpen.value = false;
   background: none;
   border: none;
   font-size: 24px;
-  cursor: pointer;
   padding: 8px;
   color: var(--t-black);
-}
-
-/* Кнопка добавления (справа сверху) */
-.add-budget-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background-color: var(--t-yellow);
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(255, 221, 45, 0.4);
-  transition: transform 0.2s ease, background-color 0.2s;
 }
 
-.add-budget-btn:hover {
-  transform: scale(1.1) rotate(90deg);
-  background-color: #F7D000;
-}
-
-.add-budget-btn:active {
-  transform: scale(0.95);
-}
-
-/* --- 2. Центральный круг --- */
+/* ── Круг ── */
 .center-visualizer {
-  flex: 1; /* Занимает все свободное место, центрируя круг */
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  position: relative;
 }
 
 .amount-circle {
   position: relative;
   width: 280px;
   height: 280px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  cursor: pointer;
 }
 
 .circle-content {
   position: absolute;
-  text-align: center;
-  z-index: 2;
+  inset: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
   gap: 4px;
 }
 
@@ -228,17 +211,12 @@ const closeModal = () => isModalOpen.value = false;
 .sub-amount {
   font-size: 14px;
   color: var(--t-gray-text);
-  font-weight: 500;
 }
 
-/* SVG Прогресс бар */
 .progress-ring {
   position: absolute;
-  top: 0;
-  left: 0;
-  transform: rotate(-90deg); /* Начало сверху */
-  width: 100%;
-  height: 100%;
+  inset: 0;
+  transform: rotate(-90deg);
   z-index: 1;
 }
 
@@ -249,8 +227,7 @@ const closeModal = () => isModalOpen.value = false;
 .progress-ring__circle-fill {
   stroke: var(--t-yellow);
   stroke-linecap: round;
-  stroke-dasharray: 816; /* 2 * PI * 130 ≈ 816 */
-  stroke-dashoffset: 0;
+  stroke-dasharray: 816;
   transition: stroke-dashoffset 1s ease-in-out;
 }
 
@@ -260,15 +237,16 @@ const closeModal = () => isModalOpen.value = false;
   color: var(--t-gray-text);
 }
 
-/* --- 3. Чат --- */
+/* ── Чат ── */
 .chat-section {
   background: var(--t-gray-bg);
   border-radius: 24px 24px 0 0;
   padding: 20px;
+  flex-shrink: 0;
+  max-height: 40vh;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
   display: flex;
   flex-direction: column;
-  max-height: 40vh;
-  box-shadow: 0 -4px 20px rgba(0,0,0,0.05);
 }
 
 .chat-header {
@@ -298,10 +276,9 @@ const closeModal = () => isModalOpen.value = false;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-right: 4px;
+  flex: 1;
 }
 
-/* Скроллбар для чата */
 .chat-messages::-webkit-scrollbar {
   width: 4px;
 }
@@ -310,7 +287,6 @@ const closeModal = () => isModalOpen.value = false;
   border-radius: 4px;
 }
 
-/* Сообщения */
 .message {
   display: flex;
   align-items: flex-end;
@@ -336,7 +312,7 @@ const closeModal = () => isModalOpen.value = false;
 .message.system span {
   font-size: 12px;
   color: var(--t-gray-text);
-  background: rgba(0,0,0,0.05);
+  background: rgba(0, 0, 0, 0.05);
   padding: 4px 12px;
   border-radius: 12px;
 }
@@ -360,7 +336,7 @@ const closeModal = () => isModalOpen.value = false;
   padding: 10px 14px;
   border-radius: 16px;
   border-bottom-left-radius: 4px;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
 }
 
 .message.right .bubble {
@@ -388,60 +364,32 @@ const closeModal = () => isModalOpen.value = false;
   margin-top: 4px;
 }
 
-/* --- Модалка (базовая) --- */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0,0,0,0.5);
-  backdrop-filter: blur(4px);
-  z-index: 2000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.modal-content {
-  background: var(--t-white);
-  padding: 30px;
-  border-radius: 24px;
-  width: 90%;
-  max-width: 400px;
-  text-align: center;
-  box-shadow: 0 20px 40px rgba(0,0,0,0.2);
-}
-
-/* Темная тема */
+/* Темная тема (если используешь prefers-color-scheme) */
 @media (prefers-color-scheme: dark) {
   .room-container {
-    background-color: var(--t-white); /* В темной теме это черный из root */
-    color: var(--t-black); /* В темной теме это белый из root */
+    background-color: #000;
+    color: #fff;
   }
-  
-  .back-btn {
-    color: var(--t-black);
-  }
-  
+
+  .back-btn,
   .amount {
-    color: var(--t-black);
+    color: #fff;
   }
-  
+
   .bubble {
     background: #2a2a2a;
-    color: var(--t-black);
+    color: #fff;
   }
-  
+
   .bubble.yellow {
     color: #000;
   }
-  
+
   .message.system span {
     background: #333;
     color: #aaa;
   }
-  
+
   .avatar {
     background: #444;
     color: #ccc;

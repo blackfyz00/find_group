@@ -1,15 +1,31 @@
 <template>
   <div class="breakdown-page">
     
-    <!-- Хедер с навигацией -->
+    <!-- ✅ Хедер с навигацией и кнопкой добавления -->
     <header class="breakdown-header">
-      <button class="back-btn" @click="goBack" aria-label="Назад">
+      
+      <!-- Кнопка "Назад" — скроллится вместе с контентом на мобильных -->
+      <button class="back-btn scrollable-on-mobile" @click="goBack" aria-label="Назад">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M19 12H5M12 19l-7-7 7-7"/>
         </svg>
       </button>
-      <h1 class="page-title">Вклады в бюджет</h1>
-      <div class="header-spacer"></div>
+      
+      <!-- Sticky-панель: заголовок + кнопка добавления (остаётся на месте при скролле) -->
+      <div class="header-sticky-panel">
+        <h1 class="page-title">Вклады в бюджет</h1>
+        
+        <button 
+          class="add-contribution-btn header-add-btn" 
+          @click="openAddModal"
+          aria-label="Добавить вклад"
+          title="Добавить вклад"
+        >
+          <span class="btn-icon">➕</span>
+          <span class="btn-text">Добавить</span>
+        </button>
+      </div>
+      
     </header>
 
     <!-- Основной контент -->
@@ -36,7 +52,10 @@
                   :d="segment.path"
                   :fill="segment.contribution.color"
                   class="chart-segment"
-                  :class="{ 'highlighted': highlightedId === segment.contribution.id }"
+                  :class="{ 
+                    'highlighted': highlightedId === segment.contribution.id,
+                    'new-segment': newContributionId === segment.contribution.id 
+                  }"
                   @mouseenter="highlightedId = segment.contribution.id"
                   @mouseleave="highlightedId = null"
                   @click="selectContributor(segment.contribution)"
@@ -137,11 +156,7 @@
           </div>
         </div>
         
-        <!-- Кнопка добавить вклад -->
-        <button class="add-contribution-btn" @click="openAddModal">
-          <span class="btn-icon">➕</span>
-          <span>Добавить вклад</span>
-        </button>
+        <!-- ❌ Кнопка добавления убрана отсюда → теперь в хедере -->
       </section>
 
     </main>
@@ -152,16 +167,14 @@
       <p>Загрузка данных о вкладах...</p>
     </div>
 
-    <!-- Модалка добавления (заготовка) -->
-    <Teleport to="body">
-      <div v-if="isModalOpen" class="modal-overlay" @click="closeModal">
-        <div class="modal-content" @click.stop>
-          <h3>Добавить вклад</h3>
-          <p>Форма добавления вклада...</p>
-          <button class="t-button" @click="closeModal">Закрыть</button>
-        </div>
-      </div>
-    </Teleport>
+    <!-- ✅ Компонент модалки -->
+    <AddContributionModal
+      v-model="isModalOpen" 
+      :room-id="roomId"
+      :currency="breakdown?.budget.currency"
+      @submitted="handleContributionSubmitted"
+      @closed="onModalClosed"
+    />
 
   </div>
 </template>
@@ -171,34 +184,31 @@ import { ref, computed, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import type { BudgetBreakdown, Contribution } from '../types/budget';
 import { fetchBudgetBreakdown } from '../api/budget';
-// Убедитесь, что ваш композабл принимает ComputedRef или Ref
 import { useDonutChart } from '../utils/circle'; 
+import AddContributionModal from './AddContributors.vue';
 
 const router = useRouter();
 const route = useRoute();
 
-// State
+// === State ===
 const isLoading = ref(true);
-const error = ref<string | null>(null); // Добавили обработку ошибок
 const breakdown = ref<BudgetBreakdown | null>(null);
 const isModalOpen = ref(false);
 const highlightedId = ref<string | null>(null);
+const newContributionId = ref<string | null>(null);
 
-// Реактивные данные для графика
-// Важно: передаем computed, чтобы график пересчитывался при загрузке данных
+// === Вычисляемые ===
+const roomId = computed(() => route.params.id as string);
 const contributionsList = computed(() => breakdown.value?.contributions || []);
 const segments = useDonutChart(contributionsList);
 
-// Загрузка данных
+// === Загрузка данных ===
 const loadData = async () => {
   isLoading.value = true;
-  error.value = null;
   try {
-    const roomId = route.params.id as string;
-    breakdown.value = await fetchBudgetBreakdown(roomId);
+    breakdown.value = await fetchBudgetBreakdown(roomId.value);
   } catch (err) {
     console.error('Failed to load breakdown:', err);
-    error.value = 'Не удалось загрузить данные. Проверьте соединение.';
   } finally {
     isLoading.value = false;
   }
@@ -206,9 +216,8 @@ const loadData = async () => {
 
 onMounted(loadData);
 
-// === Хелперы (чистые функции, не зависящие от состояния компонента напрямую) ===
+// === Хелперы ===
 const formatCurrency = (value: number) => {
-  // Безопасное получение валюты
   const currency = breakdown.value?.budget.currency || 'RUB';
   return new Intl.NumberFormat('ru-RU', {
     style: 'currency',
@@ -237,15 +246,52 @@ const goBack = () => router.back();
 
 const selectContributor = (contrib: Contribution) => {
   console.log('Selected:', contrib.participant_name);
-  // Логика выбора
 };
 
+// ✅ Управление модалкой
 const openAddModal = () => isModalOpen.value = true;
-const closeModal = () => isModalOpen.value = false;
+const onModalClosed = () => {
+  newContributionId.value = null;
+};
+
+// ✅ Обработка успешного добавления вклада
+const handleContributionSubmitted = async (payload: { 
+  room_id: string; 
+  category: string; 
+  amount: number; 
+  comment?: string;
+}) => {
+  try {
+    const response = await fetch(`/api/rooms/${payload.room_id}/budget/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        category: payload.category,
+        amount: payload.amount,
+        comment: payload.comment
+      })
+    });
+
+    if (!response.ok) throw new Error('Failed to add contribution');
+    
+    const result = await response.json();
+    
+    await loadData();
+    
+    if (result.id) {
+      newContributionId.value = result.id;
+      setTimeout(() => { newContributionId.value = null; }, 2000);
+    }
+    
+  } catch (error) {
+    console.error('Failed to submit contribution:', error);
+    alert('Не удалось добавить вклад. Попробуйте ещё раз.');
+  }
+};
 </script>
 
 <style scoped>
-/* === Переменные === */
+/* Переменные */
 :root {
   --chart-bg: #e2e8f0;
   --card-bg: #ffffff;
@@ -254,7 +300,7 @@ const closeModal = () => isModalOpen.value = false;
   --border-color: #e2e8f0;
 }
 
-/* === Страница === */
+/* Страница */
 .breakdown-page {
   min-height: 100vh;
   background: #f8fafc;
@@ -262,7 +308,7 @@ const closeModal = () => isModalOpen.value = false;
   flex-direction: column;
 }
 
-/* === Хедер === */
+/* Хедер (sticky) */
 .breakdown-header {
   display: flex;
   align-items: center;
@@ -272,8 +318,10 @@ const closeModal = () => isModalOpen.value = false;
   position: sticky;
   top: 0;
   z-index: 10;
+  isolation: isolate;
 }
 
+/* Кнопка Назад */
 .back-btn {
   background: none;
   border: none;
@@ -293,6 +341,7 @@ const closeModal = () => isModalOpen.value = false;
   height: 24px;
 }
 
+/* Заголовок */
 .page-title {
   font-size: 1.25rem;
   font-weight: 600;
@@ -300,11 +349,54 @@ const closeModal = () => isModalOpen.value = false;
   margin: 0;
 }
 
-.header-spacer {
+/* Sticky-панель (заголовок + кнопка Добавить) */
+.header-sticky-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex: 1;
+  position: sticky;
+  top: 0;
+  background: var(--card-bg);
+  padding: 0.75rem 1.5rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
-/* === Контент === */
+/* Кнопка Добавить */
+.header-add-btn {
+  position: absolute;
+  right: 1.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: #3b82f6;
+  color: white;
+  border: none;
+  border-radius: 100px;
+  font-weight: 500;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+  z-index: 6;
+}
+
+.header-add-btn:hover {
+  background: #2563eb;
+}
+
+.btn-icon {
+  font-size: 1rem;
+}
+
+.btn-text {
+  display: inline;
+}
+
+/* Контент */
 .breakdown-content {
   display: grid;
   grid-template-columns: 1fr;
@@ -316,7 +408,7 @@ const closeModal = () => isModalOpen.value = false;
   flex: 1;
 }
 
-/* === Левая часть: Диаграмма === */
+/* Диаграмма */
 .chart-section {
   display: flex;
   justify-content: center;
@@ -336,7 +428,6 @@ const closeModal = () => isModalOpen.value = false;
 .donut-svg {
   width: 100%;
   height: 100%;
-  transform: rotate(0deg);
 }
 
 .chart-segment {
@@ -383,7 +474,7 @@ const closeModal = () => isModalOpen.value = false;
   color: var(--text-secondary);
 }
 
-/* Легенда для мобильных */
+/* Легенда мобильная */
 .chart-legend-mobile {
   display: flex;
   flex-wrap: wrap;
@@ -424,7 +515,7 @@ const closeModal = () => isModalOpen.value = false;
   font-weight: 500;
 }
 
-/* === Правая часть: Список === */
+/* Список участников */
 .contributors-section {
   display: flex;
   flex-direction: column;
@@ -465,7 +556,6 @@ const closeModal = () => isModalOpen.value = false;
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);
 }
 
-/* Аватар */
 .contributor-avatar {
   width: 48px;
   height: 48px;
@@ -487,7 +577,6 @@ const closeModal = () => isModalOpen.value = false;
   object-fit: cover;
 }
 
-/* Инфо */
 .contributor-info {
   display: flex;
   flex-direction: column;
@@ -532,7 +621,6 @@ const closeModal = () => isModalOpen.value = false;
   color: var(--text-secondary);
 }
 
-/* Прогресс-бар */
 .contributor-progress {
   height: 4px;
   background: #e2e8f0;
@@ -547,7 +635,6 @@ const closeModal = () => isModalOpen.value = false;
   transition: width 0.3s ease;
 }
 
-/* Кнопка действия */
 .contributor-action {
   background: none;
   border: none;
@@ -568,33 +655,7 @@ const closeModal = () => isModalOpen.value = false;
   height: 20px;
 }
 
-/* Кнопка добавить */
-.add-contribution-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 1rem;
-  background: #f8fafc;
-  border: 2px dashed var(--border-color);
-  border-radius: 16px;
-  color: var(--text-secondary);
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.add-contribution-btn:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: var(--text-primary);
-}
-
-.btn-icon {
-  font-size: 1.25rem;
-}
-
-/* === Загрузка === */
+/* Загрузка */
 .loading-state {
   display: flex;
   flex-direction: column;
@@ -618,7 +679,7 @@ const closeModal = () => isModalOpen.value = false;
   to { transform: rotate(360deg); }
 }
 
-/* === Модалка === */
+/* Модалка */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -638,23 +699,128 @@ const closeModal = () => isModalOpen.value = false;
   width: 100%;
 }
 
-/* === Адаптивность: Десктоп === */
-@media (min-width: 768px) {
-  .breakdown-content {
-    grid-template-columns: 1fr 1.2fr;
-    align-items: start;
-    padding: 2rem;
+/* ── Адаптивность ── */
+
+@media (max-width: 767px) {
+  .header-sticky-panel {
+    padding: 0.75rem 1.5rem;
   }
-  
-  .chart-legend-mobile {
-    display: none; /* Скрываем на десктопе, там есть список справа */
+
+  .page-title {
+    padding-right: 70px;
+    text-align: center;
+    flex: 1;
   }
-  
-  .contributor-card {
-    grid-template-columns: auto 1fr auto;
+
+  .header-add-btn {
+    right: 1rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .btn-text {
+    display: none;
+  }
+
+  .btn-icon {
+    font-size: 1.1rem;
   }
 }
 
+@media (min-width: 768px) {
+  .breakdown-content {
+    grid-template-columns: 1fr 1.2fr;
+    padding: 2rem;
+  }
+
+  .header-sticky-panel {
+    position: static;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .page-title {
+    padding-right: 0;
+    text-align: left;
+  }
+
+  .header-add-btn {
+    position: static;
+    transform: none;
+    margin-left: auto;
+  }
+
+  .btn-text {
+    display: inline;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Кнопка "Назад" — участвует в скролле контента */
+  .back-btn.scrollable-on-mobile {
+    position: static; /* Возвращаем в нормальный поток */
+    margin-right: 0.5rem;
+  }
+  
+  /* Sticky-панель — "прилипает" к верху viewport при скролле */
+  .header-sticky-panel {
+    /* Отступ сверху = высота кнопки "Назад" + паддинги, чтобы не наезжать */
+    top: 0;
+    padding: 0.75rem 1.5rem;
+    /* Тень для визуального отделения от скроллящегося контента */
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+  
+  /* Заголовок — центрируем относительно доступной ширины */
+  .page-title {
+    padding-right: 70px; /* Под ширину кнопки "Добавить" */
+    text-align: center;
+    flex: 1;
+  }
+  
+  /* Кнопка "Добавить" — компактная на мобильных */
+  .header-add-btn {
+    right: 1rem;
+    padding: 0.5rem 0.75rem;
+  }
+  
+  .btn-text {
+    display: none; /* Показываем только иконку на очень маленьких экранах */
+  }
+  
+  .btn-icon {
+    font-size: 1.1rem;
+  }
+}
+
+/* === Адаптив: Десктоп (возвращаем исходную раскладку) === */
+@media (min-width: 768px) {
+  .back-btn.scrollable-on-mobile {
+    position: static; /* На десктопе всё в одном ряду */
+  }
+  
+  .header-sticky-panel {
+    position: static; /* Отключаем sticky, т.к. хедер и так sticky */
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+  
+  .page-title {
+    padding-right: 0; /* Возвращаем исходное выравнивание */
+    text-align: left;
+  }
+  
+  .header-add-btn {
+    position: static;
+    transform: none;
+    margin-left: auto; /* Прижимаем вправо через flex */
+  }
+  
+  .btn-text {
+    display: inline; /* Показываем текст на десктопе */
+  }
+}
 /* === Анимации === */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
