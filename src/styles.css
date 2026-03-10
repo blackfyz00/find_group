@@ -1,0 +1,212 @@
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  /* Основные цвета */
+  --t-yellow: #FFDD2D; /* Тот самый желтый */
+  --t-black: #000000;
+  --t-white: #FFFFFF;
+  
+  /* Вспомогательные */
+  --t-gray-bg: #F6F7F8;   /* Светлый фон для блоков */
+  --t-gray-text: #9299A2; /* Вторичный текст */
+  --t-dark-gray: #333333; /* Основной текст (не чисто черный) */
+  
+  /* Шрифты */
+  --t-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+body {
+  background: var(--t-white);
+  background-attachment: fixed;
+  color: var(--t-black);
+  font-family: var(--t-font-family);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Кнопка в стиле Т-Банка */
+.t-button {
+  transition: transform 0.4s ease;
+  background-color: var(--t-yellow);
+  color: var(--t-black);
+  border: none;
+  padding: 12px 24px;
+  border-radius: 12px; /* Характерное скругление */
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.4s ease;
+}
+
+.t-button:hover {
+  transform: scale(1.2); 
+  background-color: #F7D000; /* Чуть темнее при наведении */
+}
+
+/* Карточка */
+.t-card {
+  width: 95%;
+  background: var(--t-gray-bg);
+  border-radius: 20px;
+  padding: 20px;
+}
+
+/* Заголовки */
+h1, h2 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.to_center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.to_center_up {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.all_width {
+  width: 100%;  
+  margin: 0 auto;
+  width: 100%;
+  max-width: calc(100vw - 4rem);  
+}
+
+.to_bottom {
+  position: fixed;
+  bottom: 3rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+}
+
+.bordering {
+  border: 1px solid #E2E8F0;
+  border-radius: 24px;
+  padding: 20px;
+  background: var(--t-white, #fff);
+  transition: transform 0.4s ease, border-color 0.4s ease;
+}
+
+.circling {
+  border: 1px solid #E2E8F0;
+  border-radius: 100%;
+  padding: 20px;
+  background: var(--t-white, #fff);
+  transition: transform 0.4s ease, border-color 0.4s ease;
+}
+
+.bordering:hover {
+  border-color: var(--t-yellow, #fbbf24);
+}
+
+.stacking {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem; /* Добавил gap для отступов между элементами */
+  /* padding: 20px; ← Убрать, если есть .bordering (дублирование) */
+}
+
+nav {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+nav::-webkit-scrollbar {
+  display: none;
+}
+
+.to_bottom {
+  position: fixed;
+  bottom: 3rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.nav-container {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  min-height: 5rem;
+  min-width: 16rem;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.small {
+  width: 60px;
+  height: 60px;
+  
+  border-radius: 12px; 
+  overflow: hidden; 
+}
+
+.small img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center; 
+  display: block;
+}
+
+.to_right_up {
+  position: absolute;
+  top: 1rem;
+  right: 3rem;
+}
+.nav-container::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Фон становится глубоким черным/темно-серым */
+    --t-white: #000000;
+    --t-gray-bg: #1A1A1A; /* Цвет карточек в темной теме */
+    
+    /* Текст инвертируется */
+    --t-black: #FFFFFF;
+    --t-dark-gray: #ECECEC;
+    --t-gray-text: #828282;
+
+    /* Желтый остается прежним или чуть приглушается для мягкости */
+    --t-yellow: #FFDD2D; 
+  }
+
+  body {
+    background-color: var(--t-white);
+    color: var(--t-black);
+  }
+
+  /* Добавляем легкую границу для карточек, чтобы они не сливались */
+  .t-card {
+    border: 1px solid #2C2C2C;
+  }
+
+  /* Инверсия для системных иконок, если они черные */
+  .t-icon-dark {
+    filter: invert(1);
+  }
+
+}
+
+@media (max-width: 900px) {
+  .to_right_up {
+  right: 1rem;
+}
+}
