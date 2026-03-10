@@ -7,12 +7,12 @@
     <!-- v-for теперь работает с массивом из API -->
     <div 
       v-for="card in cards" 
-      :key="card.id" 
+      :key="card.room_id" 
       class="t-card-wrapper"
     >
       <div 
         class="t-card"
-        @click="openRoom(card.id)"
+        @click="openRoom(card.room_id)"
       >
         <div class="card-image-container">
           <!-- Заменили card.image на card.image_url -->
@@ -42,7 +42,7 @@ const router = useRouter();
 
 // 1. Интерфейс теперь полностью совпадает с RoomOut (Backend)
 interface Room {
-  id: number;
+  room_id: number;
   name: string;
   description?: string;
   currency: string;
@@ -55,10 +55,22 @@ const cards = ref<Room[]>([]);
 
 // 3. Функция для запроса данных
 const fetchRooms = async () => {
+  const token = localStorage.getItem('token');
+
+  if (!token) {
+    router.push('/login'); 
+    return;
+  }
   try {
     // В MVP пока хардкодим user_id = 1
     const userId = 1; 
-    const response = await fetch(`http://localhost:8000/users/${userId}/rooms`);
+    const response = await fetch(`http://localhost:8000/users/${userId}/rooms`, {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    }
+  });
     
     if (!response.ok) throw new Error('Ошибка при загрузке');
     

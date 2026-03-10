@@ -4,7 +4,7 @@ from typing import List, Optional
 from decimal import Decimal
 
 class RoomOut(BaseModel):
-    id: int
+    room_id: int
     name: str
     description: Optional[str]
     currency: str
@@ -14,8 +14,12 @@ class RoomOut(BaseModel):
     class Config:
         from_attributes = True
 
+class UserCreate(BaseModel):
+    email: str
+    password: str
+
 class MessageOut(BaseModel):
-    id: int
+    message_id: int
     content: str
     user_id: Optional[int]
     username: Optional[str] = 'somebody'
@@ -25,14 +29,12 @@ class MessageOut(BaseModel):
         from_attributes = True
 
 class RoomDetailOut(BaseModel):
-    id: int
+    room_id: int
     name: str
     description: Optional[str]
     currency: str
-    
     goal_amount: Decimal = Field(default=Decimal("50000.00")) 
     current_budget: Decimal = Field(default=Decimal("0.00"))
-    
     # Список сообщений
     messages: List[MessageOut] = []
 

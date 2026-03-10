@@ -3,7 +3,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import Home from '@/views/Home.vue'
 import Room from '@/views/room.vue'
 import Circle from '@/views/Circle.vue'
-import CreateRoom from '@/views/CreateRoom.vue'
+import AuthPage from '@/views/AuthPage.vue'
 
 
 const routes: RouteRecordRaw[] = [
@@ -17,7 +17,7 @@ const routes: RouteRecordRaw[] = [
   {path: '/room/:id/breakdown', 
     component: Circle,
     props: true},
-  { path: '/test', component: CreateRoom },
+  { path: '/auth', component: AuthPage},
 ]
 
 const router = createRouter({
