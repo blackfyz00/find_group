@@ -38,5 +38,9 @@ __screenshots__/
 # Vite
 *.timestamp-*-*.mjs
 
-/backend/__pycache__/
+backend/__pycache__/
 /.env
+
+/android/build/
+/android/app/build/
+/android/app/src/main/assets/public/

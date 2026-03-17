@@ -4,3 +4,12 @@ declare module "*.vue" {
   const component: DefineComponent<{}, {}, any>;
   export default component;
 }
+
+// Добавь этот блок ниже:
+interface ImportMetaEnv {
+  readonly VITE_API_IP: string;
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}

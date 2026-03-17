@@ -1,521 +1,227 @@
 <template>
-  <div class="create-room-page">
-    
-    <!-- Хедер -->
-    <header class="create-room-header">
-      <button class="back-btn" @click="goBack" aria-label="Назад">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M19 12H5M12 19l-7-7 7-7"/>
+  <div class="page">
+    <header class="header">
+      <button class="icon-btn" @click="goBack">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </button>
-      <h1 class="page-title">Создать комнату</h1>
-      <div class="header-spacer"></div>
+      <h1>Новая комната</h1>
+      <div class="spacer"></div>
     </header>
 
-    <!-- Основной контент -->
-    <main class="create-room-content">
-      
-      <!-- Состояние: Форма создания -->
-      <form v-if="!roomCreated" @submit.prevent="createRoom" class="room-form">
+    <main class="content">
+      <form v-if="!success" @submit.prevent="submit" class="t-card stacking">
         
-        <!-- Тема комнаты -->
-        <div class="form-group">
-          <label for="theme">🎯 Тема комнаты</label>
-          <input
-            id="theme"
-            v-model="form.theme"
-            type="text"
-            placeholder="Например: Квартира на Ленина, Поездка в Сочи"
-            required
-            maxlength="100"
-            class="t-input"
-            :class="{ 'input-error': errors.theme }"
-          />
-          <span v-if="errors.theme" class="error-text">{{ errors.theme }}</span>
+        <div class="field all_width">
+          <label>Тема</label>
+          <input v-model="f.theme" required placeholder="Например: Отпуск" class="inp bordering">
         </div>
 
-        <!-- Описание (опционально) -->
-        <div class="form-group optional">
-          <label for="description">📝 Описание</label>
-          <textarea
-            id="description"
-            v-model="form.description"
-            placeholder="Детали, правила, примечания..."
-            rows="3"
-            maxlength="300"
-            class="t-input t-input--textarea"
-          />
-          <span class="char-count">{{ form.description.length }}/300</span>
+        <div class="field all_width">
+          <label>Описание</label>
+          <textarea v-model="f.desc" rows="2" placeholder="Детали..." class="inp bordering"></textarea>
         </div>
 
-        <!-- Количество участников -->
-        <div class="form-group">
-          <label for="maxParticipants">👥 Количество человек</label>
-          <div class="input-with-stepper">
-            <button 
-              type="button" 
-              class="stepper-btn" 
-              @click="decrementParticipants"
-              :disabled="form.maxParticipants <= 2"
-              aria-label="Уменьшить"
-            >−</button>
-            <input
-              id="maxParticipants"
-              v-model.number="form.maxParticipants"
-              type="number"
-              min="2"
-              max="50"
-              required
-              class="t-input stepper-input"
-            />
-            <button 
-              type="button" 
-              class="stepper-btn" 
-              @click="incrementParticipants"
-              :disabled="form.maxParticipants >= 50"
-              aria-label="Увеличить"
-            >+</button>
+        <div class="row all_width">
+          <div class="field flex-1">
+            <label>Участников</label>
+            <div class="stepper bordering">
+              <button type="button" @click="f.people > 2 && f.people--" class="s-btn">−</button>
+              <input v-model.number="f.people" type="number" min="2" max="50" class="inp center" readonly>
+              <button type="button" @click="f.people < 50 && f.people++" class="s-btn">+</button>
+            </div>
           </div>
-          <span v-if="errors.maxParticipants" class="error-text">{{ errors.maxParticipants }}</span>
+          <div class="field flex-1">
+            <label>Валюта</label>
+            <select v-model="f.cur" class="inp bordering">
+              <option>RUB</option><option>USD</option><option>EUR</option>
+            </select>
+          </div>
         </div>
 
-        <!-- Тип доступа -->
-        <div class="form-group">
-          <label>🔐 Тип доступа</label>
-          <div class="access-type-toggle">
-            <button
-              type="button"
-              class="toggle-option"
-              :class="{ active: form.isPrivate === false }"
-              @click="form.isPrivate = false"
+        <div class="field all_width">
+          <label>Доступ</label>
+          <div class="toggle">
+            <button type="button" :class="{on: !f.private}" @click="f.private=false" class="t-opt bordering">🌐 Открытый</button>
+            <button type="button" :class="{on: f.private}" @click="f.private=true" class="t-opt bordering">🔒 Закрытый</button>
+          </div>
+        </div>
+
+        <!-- Блок дат с триггерами для модального окна -->
+        <div class="row dates-row all_width">
+          <div class="field flex-1">
+            <label>Старт</label>
+            <input 
+              type="text" 
+              :value="formatDate(f.start)" 
+              placeholder="ДД.ММ.ГГГГ" 
+              readonly 
+              @click="openCalendar('start')"
+              class="inp bordering date-trigger"
             >
-              <span class="toggle-icon">🌐</span>
-              <span class="toggle-label">Открытая</span>
-              <span class="toggle-desc">Любой по ссылке</span>
-            </button>
-            <button
-              type="button"
-              class="toggle-option"
-              :class="{ active: form.isPrivate === true }"
-              @click="form.isPrivate = true"
+          </div>
+          <div class="field flex-1">
+            <label>Финиш</label>
+            <input 
+              type="text" 
+              :value="formatDate(f.end)" 
+              placeholder="ДД.ММ.ГГГГ" 
+              readonly 
+              @click="openCalendar('end')"
+              :disabled="!f.start"
+              class="inp bordering date-trigger"
+              :class="{ disabled: !f.start }"
             >
-              <span class="toggle-icon">🔒</span>
-              <span class="toggle-label">Закрытая</span>
-              <span class="toggle-desc">Только по приглашению</span>
-            </button>
           </div>
         </div>
 
-        <!-- Валюта бюджета -->
-        <div class="form-group">
-          <label for="currency">💰 Валюта бюджета</label>
-          <select id="currency" v-model="form.currency" class="t-input t-select">
-            <option value="RUB">₽ Рубль</option>
-            <option value="USD">$ Доллар</option>
-            <option value="EUR">€ Евро</option>
-            <option value="KZT">₸ Тенге</option>
-            <option value="BYN">Br Бел. рубль</option>
-          </select>
-        </div>
-
-        <!-- Лимит бюджета (опционально) -->
-        <div class="form-group optional">
-          <label for="budgetLimit">📊 Лимит бюджета</label>
-          <div class="input-with-currency">
-            <input
-              id="budgetLimit"
-              v-model.number="form.budgetLimit"
-              type="number"
-              min="0"
-              step="100"
-              placeholder="Не ограничен"
-              class="t-input"
-            />
-            <span class="currency-badge">{{ form.currency }}</span>
-          </div>
-          <span class="helper-text">Оставьте 0, если лимит не нужен</span>
-        </div>
-
-        <!-- Период бюджета (опционально) -->
-        <div class="period-selector">
-        <button 
-            type="button" 
-            class="period-btn" 
-            @click="openStartCalendar"
-            :class="{ 'has-value': form.periodStart }"
-        >
-            <span class="period-icon">📅</span>
-            <span class="period-text">
-            {{ form.periodStart ? formatDate(form.periodStart) : 'Начало' }}
-            </span>
+        <button type="submit" :disabled="loading" class="t-button all_width to_center">
+          {{ loading ? '...' : 'Создать' }}
         </button>
-        
-        <span class="period-separator">—</span>
-        
-        <button 
-            type="button" 
-            class="period-btn" 
-            @click="openEndCalendar"
-            :class="{ 'has-value': form.periodEnd }"
-            :disabled="!form.periodStart"
-        >
-            <span class="period-icon">📅</span>
-            <span class="period-text">
-            {{ form.periodEnd ? formatDate(form.periodEnd) : 'Окончание' }}
-            </span>
-        </button>
-        </div>
-
-        <!-- Мини-календарь (вставить после period-selector): -->
-        <MiniCalendar
-            ref="calendarContainer"
-            v-if="isCalendarOpen"
-            :selected-date="selectedCalendarDate"
-            :min-date="calendarMinDate"
-            :is-open="isCalendarOpen"
-            @select="handleDateSelect"
-            @close="isCalendarOpen = false"
-            class="mini-calendar-popup"
-            />
-
-        <!-- Кнопки -->
-        <div class="form-actions">
-          <button type="button" class="t-button t-button--secondary" @click="goBack">
-            Отмена
-          </button>
-          <button 
-            type="submit" 
-            class="t-button t-button--primary" 
-            :disabled="!isFormValid || isSubmitting"
-          >
-            {{ isSubmitting ? 'Создаю...' : '✨ Создать комнату' }}
-          </button>
-        </div>
-
       </form>
 
-      <!-- Состояние: Комната создана (показываем ссылку) -->
-      <div v-else class="room-created-state">
-        <div class="success-icon">✅</div>
-        <h2>Комната создана!</h2>
-        <p class="room-theme">{{ createdRoom?.theme }}</p>
+      <div v-else class="t-card stacking success">
+        <div class="emoji">🎉</div>
+        <h2>Готово!</h2>
+        <p>{{ f.theme }}</p>
         
-        <div class="invite-section">
-          <label>🔗 Ссылка для присоединения</label>
-          <div class="invite-link-wrapper">
-            <input
-              ref="linkInput"
-              type="text"
-              :value="inviteLink"
-              readonly
-              class="t-input invite-link"
-            />
-            <button 
-              class="copy-btn" 
-              @click="copyInviteLink"
-              :class="{ copied: isCopied }"
-              :title="isCopied ? 'Скопировано!' : 'Копировать'"
-            >
-              <span v-if="!isCopied">📋</span>
-              <span v-else>✓</span>
-            </button>
-          </div>
-          <p class="helper-text">
-            {{ form.isPrivate 
-              ? 'Отправьте ссылку только тем, кого хотите пригласить' 
-              : 'Любой пользователь может присоединиться по этой ссылке' 
-            }}
-          </p>
+        <div class="link-box all_width">
+          <input :value="link" readonly class="inp bordering mono">
+          <button @click="copy" class="btn icon t-button">{{ copied ? '✓' : '📋' }}</button>
         </div>
 
-        <div class="created-room-actions">
-          <button class="t-button t-button--secondary" @click="shareInvite">
-            📤 Поделиться
-          </button>
-          <button class="t-button t-button--primary" @click="goToRoom">
-            🚀 Перейти в комнату
-          </button>
+        <div class="actions all_width">
+          <button @click="share" class="t-button sec">Поделиться</button>
+          <button @click="goToRoom" class="t-button pri">Перейти</button>
         </div>
       </div>
-
     </main>
 
+    <!-- Модальное окно календаря -->
+    <CalendarModal 
+      v-model="isCalendarOpen"
+      :active-field="activeField"
+      :start-date="f.start"
+      :end-date="f.end"
+      @confirm="onDateConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import MiniCalendar from '../components/Calendar.vue';
+import CalendarModal from '../components/create_room/CalendarModal.vue';
 
-// === Types ===
-interface CreateRoomPayload {
-  theme: string;
-  description?: string;
-  max_participants: number;
-  is_private: boolean;
-  currency: string;
-  budget_limit?: number;
-  period_start?: string;
-  period_end?: string;
-}
-
-interface CreatedRoom {
-  id: string;
-  theme: string;
-  invite_code: string;
-}
-
-// === Router & Global State ===
 const router = useRouter();
-const isSubmitting = ref(false);
-const roomCreated = ref(false);
-const createdRoom = ref<CreatedRoom | null>(null);
-const isCopied = ref(false);
-const linkInput = ref<HTMLInputElement | null>(null);
-const errors = ref<Record<string, string>>({});
+const loading = ref(false);
+const success = ref(false);
+const copied = ref(false);
+const roomId = ref<string | null>(null);
 
-// === Form State (явная типизация полей) ===
-const form = ref<{
-  theme: string;
-  description: string;
-  maxParticipants: number;
-  isPrivate: boolean;
-  currency: string;
-  budgetLimit: number;
-  periodStart: string;  // не undefined!
-  periodEnd: string;    // не undefined!
-}>({
-  theme: '',
-  description: '',
-  maxParticipants: 3,
-  isPrivate: false,
-  currency: 'RUB',
-  budgetLimit: 0,
-  periodStart: '',
-  periodEnd: ''
-});
-
-// === Calendar State ===
+// Состояние модального окна
 const isCalendarOpen = ref(false);
-const selectedCalendarDate = ref<Date | null>(null);
-const calendarMode = ref<'start' | 'end'>('start');
-const calendarContainer = ref<HTMLElement | null>(null);
+const activeField = ref<'start' | 'end' | null>(null);
 
-// === Computed ===
-const today = computed((): string => {
-  const d = new Date();
-  return d.toISOString().split('T')[0] || ''; // Гарантируем строку
+const f = reactive({
+  theme: '', 
+  desc: '', 
+  people: 3, 
+  private: false, 
+  cur: 'RUB', 
+  start: '', 
+  end: ''    
 });
 
-const calendarMinDate = computed((): Date => {
-  if (calendarMode.value === 'end' && form.value.periodStart) {
-    return new Date(form.value.periodStart);
+const onDateConfirm = (field: 'start' | 'end', date: string) => {
+  f[field] = date;
+  
+  // Логика сброса конца, если изменили старт
+  if (field === 'start' && f.end && f.end < f.start) {
+    f.end = '';
   }
-  return new Date();
-});
-
-const isFormValid = computed((): boolean => {
-  return (
-    form.value.theme.trim().length >= 3 &&
-    form.value.theme.trim().length <= 100 &&
-    form.value.maxParticipants >= 2 &&
-    form.value.maxParticipants <= 50
-  );
-});
-
-const inviteLink = computed((): string => {
-  if (!createdRoom.value?.invite_code) return '';
-  const baseUrl = window.location.origin;
-  return `${baseUrl}/join/${createdRoom.value.invite_code}` as string;
-});
-
-// === Helpers ===
-const formatDate = (dateString: string): string => {
-  // Защита от пустой строки
-  if (!dateString) return '';
-  const date = new Date(dateString);
-  // Проверка на валидную дату
-  if (isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  }).format(date);
-};
-
-// === Validation ===
-const validateForm = (): boolean => {
-  errors.value = {};
-
-  if (!form.value.theme.trim()) {
-    errors.value.theme = 'Тема обязательна';
-  } else if (form.value.theme.trim().length < 3) {
-    errors.value.theme = 'Минимум 3 символа';
-  }
-
-  if (form.value.maxParticipants < 2) {
-    errors.value.maxParticipants = 'Минимум 2 участника';
-  } else if (form.value.maxParticipants > 50) {
-    errors.value.maxParticipants = 'Максимум 50 участников';
-  }
-
-  return Object.keys(errors.value).length === 0;
-};
-
-// === Calendar Handlers ===
-const openStartCalendar = (): void => {
-  calendarMode.value = 'start';
-  selectedCalendarDate.value = form.value.periodStart
-    ? new Date(form.value.periodStart)
-    : new Date();
-  isCalendarOpen.value = true;
-};
-
-const openEndCalendar = (): void => {
-  if (!form.value.periodStart) return;
-  calendarMode.value = 'end';
-  selectedCalendarDate.value = form.value.periodEnd
-    ? new Date(form.value.periodEnd)
-    : new Date(form.value.periodStart);
-  isCalendarOpen.value = true;
-};
-
-const handleDateSelect = (date: Date): void => {
-  // toISOString() всегда возвращает строку, [0] тоже строка
-  const dateString = date.toISOString().split('T')[0] ?? '';
-
-  if (calendarMode.value === 'start') {
-    form.value.periodStart = dateString;
-    // Очищаем end, если он раньше нового start
-    if (!form.value.periodEnd || form.value.periodEnd < dateString) {
-      form.value.periodEnd = '';
-    }
-  } else {
-    form.value.periodEnd = dateString;
-  }
+  
   isCalendarOpen.value = false;
+  activeField.value = null;
 };
 
-// === Click Outside Handler (native) ===
-const handleOutsideClick = (e: MouseEvent): void => {
-  const target = e.target as HTMLElement;
-  if (
-    !target.closest('.mini-calendar-popup') &&
-    !target.closest('.period-btn')
-  ) {
-    isCalendarOpen.value = false;
-  }
+const today = new Date().toISOString().split('T')[0];
+const link = computed(() => roomId.value ? `${location.origin}/join/${roomId.value}` : '');
+
+const goBack = () => router.back();
+const goToRoom = () => router.push(`/rooms/${roomId.value}`);
+
+// Форматирование даты для отображения в инпуте (ДД.ММ.ГГГГ)
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-');
+  return `${d}.${m}.${y}`;
 };
 
-// === Form Actions ===
-const goBack = (): void => router.back();
-
-const incrementParticipants = (): void => {
-  if (form.value.maxParticipants < 50) form.value.maxParticipants++;
+const openCalendar = (field: 'start' | 'end') => {
+  activeField.value = field;
+  isCalendarOpen.value = true;
 };
 
-const decrementParticipants = (): void => {
-  if (form.value.maxParticipants > 2) form.value.maxParticipants--;
+const closeCalendar = () => {
+  isCalendarOpen.value = false;
+  activeField.value = null;
 };
 
-const createRoom = async (): Promise<void> => {
-  if (!validateForm()) return;
-  isSubmitting.value = true;
-
-  try {
-    // Собираем payload с проверками на пустые строки
-    const payload: CreateRoomPayload = {
-      theme: form.value.theme.trim(),
-      ...(form.value.description.trim() && { description: form.value.description.trim() }),
-      max_participants: form.value.maxParticipants,
-      is_private: form.value.isPrivate,
-      currency: form.value.currency,
-      ...(form.value.budgetLimit > 0 && { budget_limit: form.value.budgetLimit }),
-      // ✅ Явно проверяем на непустую строку перед добавлением
-      ...(form.value.periodStart && { period_start: form.value.periodStart }),
-      ...(form.value.periodEnd && { period_end: form.value.periodEnd })
-    };
-
-    const response = await fetch('/api/rooms', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || 'Ошибка создания комнаты');
-    }
-
-    createdRoom.value = await response.json();
-    roomCreated.value = true;
-    setTimeout(copyInviteLink, 500);
+// const onDateConfirm = (payload: { start: string, end?: string }) => {
+//   if (activeField.value) {
+//     // Для режима single берем start из payload
+//     f[activeField.value] = payload.start;
     
-  } catch (error: any) {
-    console.error('Failed to create room:', error);
-    alert(error.message || 'Не удалось создать комнату. Попробуйте ещё раз.');
-  } finally {
-    isSubmitting.value = false;
-  }
-};
+//     // Логика сброса конца, если изменили старт и конец стал меньше старта
+//     if (activeField.value === 'start' && f.end && f.end < f.start) {
+//       f.end = '';
+//     }
+//   }
+//   closeCalendar();
+// };
 
-const copyInviteLink = async (): Promise<void> => {
+const submit = async () => {
+  loading.value = true;
   try {
-    await navigator.clipboard.writeText(inviteLink.value);
-    isCopied.value = true;
-    setTimeout(() => (isCopied.value = false), 2000);
-  } catch {
-    if (linkInput.value) {
-      linkInput.value.select();
-      document.execCommand('copy');
-      isCopied.value = true;
-      setTimeout(() => (isCopied.value = false), 2000);
-    }
+    await new Promise(r => setTimeout(r, 800)); 
+    roomId.value = 'xyz-123';
+    success.value = true;
+    copy();
+  } catch (e) {
+    alert('Ошибка');
+  } finally {
+    loading.value = false;
   }
 };
 
-const shareInvite = async (): Promise<void> => {
-  if (navigator.share) {
-    try {
-      await navigator.share({
-        title: 'Присоединяйтесь к комнате',
-        text: `Комната "${createdRoom.value?.theme}"`,
-        url: inviteLink.value
-      });
-    } catch {
-      copyInviteLink();
-    }
-  } else {
-    copyInviteLink();
-  }
+const copy = async () => {
+  await navigator.clipboard.writeText(link.value);
+  copied.value = true;
+  setTimeout(() => copied.value = false, 2000);
 };
 
-const goToRoom = (): void => {
-  if (createdRoom.value) {
-    router.push(`/rooms/${createdRoom.value.id}`);
-  }
+const share = async () => {
+  if (navigator.share) await navigator.share({ title: f.theme, url: link.value });
+  else copy();
 };
-
-// === Lifecycle ===
-onMounted(() => {
-  form.value.periodStart = today.value;
-  document.addEventListener('click', handleOutsideClick);
-});
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleOutsideClick);
-});
 </script>
 
 <style scoped>
-/* === Подключение референсных токенов === */
-* {
-  box-sizing: border-box;
+/* ... (Ваши предыдущие стили остаются без изменений, кроме добавления стилей модалки ниже) ... */
+
+/* Убираем стрелочки для number input */
+input.inp::-webkit-outer-spin-button,
+input.inp::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+input.inp[type=number] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 :root {
-  /* Основные цвета T-Bank */
   --t-yellow: #FFDD2D;
   --t-black: #000000;
   --t-white: #FFFFFF;
@@ -523,495 +229,325 @@ onUnmounted(() => {
   --t-gray-text: #9299A2;
   --t-dark-gray: #333333;
   --t-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --t-border: #E2E8F0;
 }
 
-/* === Базовые настройки страницы === */
-.create-room-page {
-  min-height: 100vh;
-  background: var(--t-white);
-  font-family: var(--t-font-family);
-  color: var(--t-black);
-  display: flex;
-  flex-direction: column;
-  -webkit-font-smoothing: antialiased;
-}
-
-/* === Хедер === */
-.create-room-header {
-  display: flex;
+.page { 
+  min-height: 100vh; 
+  background: var(--t-white); 
+  color: var(--t-black); 
+  font-family: var(--t-font-family); 
+  display: flex; 
+  flex-direction: column; 
   align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
-  background: var(--t-white);
-  border-bottom: 1px solid #E2E8F0;
-  position: sticky;
-  top: 0;
-  z-index: 10;
 }
 
-.back-btn {
-  background: none;
-  border: none;
-  padding: 0.5rem;
-  cursor: pointer;
-  border-radius: 12px;
+.header { 
+  display: flex; 
+  align-items: center; 
+  padding: 12px 16px; 
+  border-bottom: 1px solid var(--t-border); 
+  width: 100%;
+  max-width: 720px;
+  box-sizing: border-box;
+}
+
+.icon-btn { 
+  background: none; 
+  border: none; 
+  cursor: pointer; 
+  padding: 8px; 
   color: var(--t-black);
-  display: flex;
-  align-items: center;
-  transition: background-color 0.2s ease;
-}
-.back-btn:hover { 
-  background: var(--t-gray-bg); 
-}
-.back-btn .icon { 
-  width: 24px; 
-  height: 24px; 
+  display: inline-flex; 
+  align-items: center; 
+  justify-content: center; 
+  line-height: 0;      
 }
 
-.page-title {
-  flex: 1;
-  margin: 0;
-  font-size: 1.25rem;
+h1 { 
+  margin: 0; 
+  flex: 1; 
+  text-align: center; 
+  font-size: 18px; 
   font-weight: 700;
   letter-spacing: -0.02em;
-  text-align: center;
-  padding-right: 2rem;
-  color: var(--t-black);
-}
-.header-spacer { 
-  width: 40px; 
 }
 
-/* === Контент === */
-.create-room-content {
-  flex: 1;
-  padding: 1.5rem;
-  max-width: 520px;
-  margin: 0 auto;
+.spacer { width: 40px; }
+
+.content { 
+  flex: 1; 
+  padding: 16px; 
+  max-width: 720px; 
+  margin: 0 auto; 
+  width: 100%; 
+  box-sizing: border-box; 
+}
+
+.t-card { 
+  background: var(--t-gray-bg); 
+  border-radius: 20px; 
+  padding: 20px; 
+  display: flex; 
+  flex-direction: column; 
+  gap: 16px;
   width: 100%;
 }
 
-/* === Форма (карточка в стиле T-Bank) === */
-.room-form {
+.stacking {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  background: var(--t-gray-bg);
-  border-radius: 20px;
-  padding: 20px;
+  align-items: stretch;
+  gap: 16px;
 }
 
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.form-group.optional label::after {
-  content: ' (необязательно)';
-  font-weight: 400;
-  color: var(--t-gray-text);
-  font-size: 0.9em;
+.success { 
+  text-align: center; 
+  align-items: center; 
 }
 
-label {
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--t-dark-gray);
-  letter-spacing: -0.01em;
+.emoji { font-size: 48px; margin-bottom: 0; }
+.success h2 { margin: 0; font-weight: 700; }
+.success p { margin: 4px 0 20px; color: var(--t-gray-text); }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; gap: 12px; }
+.flex-1 { flex: 1; }
+
+label { 
+  font-size: 13px; 
+  font-weight: 600; 
+  color: var(--t-dark-gray); 
+  margin-left: 4px;
 }
 
-/* Поля ввода в стиле T-Bank */
-.t-input {
-  padding: 0.875rem 1rem;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  font-size: 1rem;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  background: var(--t-white);
+.inp {
+  padding: 14px 16px; 
+  border: 1px solid var(--t-border); 
+  border-radius: 16px;
+  font-size: 15px; 
+  background: var(--t-white); 
+  width: 100%; 
+  box-sizing: border-box;
+  outline: none; 
+  transition: 0.2s; 
+  font-family: inherit;
   color: var(--t-black);
-  font-family: var(--t-font-family);
 }
-.t-input:focus {
-  outline: none;
-  border-color: var(--t-yellow);
+
+.inp:focus { 
+  border-color: var(--t-yellow); 
   box-shadow: 0 0 0 3px rgba(255, 221, 45, 0.2);
 }
-.t-input.input-error {
-  border-color: #EF4444;
-}
-.t-input--textarea {
-  resize: vertical;
-  min-height: 80px;
-  font-family: inherit;
-}
-.char-count {
-  text-align: right;
-  font-size: 0.75rem;
-  color: var(--t-gray-text);
-}
-.error-text {
-  font-size: 0.8rem;
-  color: #EF4444;
-}
-.helper-text {
-  font-size: 0.8rem;
-  color: var(--t-gray-text);
-}
 
-/* Stepper для количества участников */
-.input-with-stepper {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.stepper-btn {
-  width: 40px;
-  height: 44px;
-  border: 1px solid #E2E8F0;
-  background: var(--t-white);
-  border-radius: 12px;
-  font-size: 1.25rem;
+.inp.center { text-align: center; }
+.inp.mono { font-family: monospace; font-size: 13px; color: var(--t-dark-gray); }
+
+/* Стили для триггера даты */
+.date-trigger {
   cursor: pointer;
-  transition: all 0.2s ease;
-  color: var(--t-black);
-  font-weight: 500;
-}
-.stepper-btn:hover:not(:disabled) {
-  background: var(--t-gray-bg);
-  border-color: var(--t-yellow);
-}
-.stepper-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.stepper-input {
-  flex: 1;
-  text-align: center;
-  -moz-appearance: textfield;
-}
-.stepper-input::-webkit-outer-spin-button,
-.stepper-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-/* Toggle для типа доступа */
-.access-type-toggle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-.toggle-option {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 1rem;
-  border: 2px solid #E2E8F0;
-  border-radius: 12px;
-  background: var(--t-white);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-align: center;
-}
-.toggle-option:hover {
-  border-color: var(--t-yellow);
-}
-.toggle-option.active {
-  border-color: var(--t-yellow);
-  background: rgba(255, 221, 45, 0.1);
-}
-.toggle-icon { 
-  font-size: 1.5rem; 
-}
-.toggle-label { 
-  font-weight: 600; 
-  color: var(--t-black); 
-  letter-spacing: -0.01em;
-}
-.toggle-desc { 
-  font-size: 0.75rem; 
-  color: var(--t-gray-text); 
-}
-
-/* Select */
-.t-select {
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239299A2' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%239299A2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'%3E%3C/rect%3E%3Cline x1='16' y1='2' x2='16' y2='6'%3E%3C/line%3E%3Cline x1='8' y1='2' x2='8' y2='6'%3E%3C/line%3E%3Cline x1='3' y1='10' x2='21' y2='10'%3E%3C/line%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 1rem center;
-  padding-right: 2.5rem;
-  cursor: pointer;
+  background-position: right 16px center;
+  background-size: 20px;
 }
 
-/* Input с валютой */
-.input-with-currency {
-  position: relative;
-}
-.currency-badge {
-  position: absolute;
-  right: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--t-gray-text);
-  font-weight: 600;
-  pointer-events: none;
-}
-
-/* Период (даты) */
-.period-inputs {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.period-separator { 
-  color: var(--t-gray-text); 
-}
-
-/* === Кнопки в стиле T-Bank === */
-.form-actions {
-  display: flex;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
-}
-.t-button {
-  flex: 1;
-  padding: 12px 24px;
-  border: none;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 16px;
-  cursor: pointer;
-  transition: background-color 0.4s ease, transform 0.4s ease;
-  font-family: var(--t-font-family);
-}
-.t-button--secondary {
-  background: var(--t-gray-bg);
-  color: var(--t-black);
-}
-.t-button--secondary:hover { 
-  background: #E8EAED; 
-}
-.t-button--primary {
-  background: var(--t-yellow);
-  color: var(--t-black);
-}
-.t-button--primary:hover:not(:disabled) {
-  background: #F7D000;
-  transform: scale(1.02);
-}
-.t-button:disabled {
+.date-trigger.disabled {
   opacity: 0.6;
   cursor: not-allowed;
-  transform: none !important;
+  background-image: none;
 }
 
-/* === Состояние: Комната создана === */
-.room-created-state {
+.stepper { 
+  display: flex; 
+  gap: 8px; 
+  padding: 8px;
+  background: var(--t-white);
+}
+
+.s-btn {
+  width: 44px; 
+  border: 1px solid var(--t-border); 
+  background: var(--t-gray-bg);
+  border-radius: 12px; 
+  font-size: 20px; 
+  cursor: pointer; 
+  color: var(--t-black);
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
-  padding: 2rem 1rem;
-  gap: 1.5rem;
-  background: var(--t-gray-bg);
-  border-radius: 20px;
-}
-.success-icon {
-  font-size: 3rem;
-  animation: popIn 0.3s ease;
-}
-@keyframes popIn {
-  0% { transform: scale(0); }
-  70% { transform: scale(1.2); }
-  100% { transform: scale(1); }
-}
-.room-created-state h2 {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--t-black);
-}
-.room-theme {
-  margin: 0;
-  font-size: 1.1rem;
-  color: var(--t-gray-text);
-  font-weight: 500;
+  justify-content: center;
+  transition: 0.2s;
 }
 
-/* Ссылка для приглашения */
-.invite-section {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.invite-section label {
-  text-align: left;
-  font-weight: 600;
-  color: var(--t-dark-gray);
-}
-.invite-link-wrapper {
-  display: flex;
-  gap: 0.5rem;
-}
-.invite-link {
-  flex: 1;
-  font-family: monospace;
-  font-size: 0.9rem;
-  background: var(--t-white);
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  padding: 0.875rem 1rem;
-  color: var(--t-black);
-}
-.copy-btn {
-  padding: 0 1rem;
-  border: 1px solid #E2E8F0;
-  background: var(--t-white);
-  border-radius: 12px;
-  font-size: 1.2rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-.copy-btn:hover {
-  background: var(--t-gray-bg);
-  border-color: var(--t-yellow);
-}
-.copy-btn.copied {
+.s-btn:hover {
   background: var(--t-yellow);
   border-color: var(--t-yellow);
+}
+
+.toggle { 
+  display: grid; 
+  grid-template-columns: 1fr 1fr; 
+  gap: 8px; 
+}
+
+.t-opt {
+  padding: 12px; 
+  border: 1px solid var(--t-border); 
+  background: var(--t-white);
+  border-radius: 14px; 
+  cursor: pointer; 
+  font-size: 14px; 
+  font-weight: 600;
+  color: var(--t-dark-gray);
+  transition: 0.2s;
+}
+
+.t-opt.on { 
+  border-color: var(--t-yellow); 
+  background: var(--t-yellow); 
   color: var(--t-black);
 }
 
-/* Кнопки действий после создания */
-.created-room-actions {
-  display: flex;
-  gap: 0.75rem;
-  width: 100%;
-  margin-top: 1rem;
-}
-
-/* === Адаптив === */
-@media (max-width: 480px) {
-  .create-room-content { 
-    padding: 1rem; 
-  }
-  .access-type-toggle { 
-    grid-template-columns: 1fr; 
-  }
-  .form-actions, 
-  .created-room-actions { 
-    flex-direction: column; 
-  }
-  .invite-link-wrapper { 
-    flex-direction: column; 
-  }
-  .copy-btn { 
-    padding: 0.875rem; 
-  }
-}
-
-/* === Селектор периода (кнопки вместо input date) === */
-.period-selector {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  position: relative; /* для позиционирования всплывающего календаря */
-}
-
-.period-btn {
-  flex: 1;
-  min-width: 140px;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  background: var(--t-white, #FFFFFF);
-  color: var(--t-black, #000000);
-  font-size: 1rem;
-  font-weight: 500;
+.t-button {
+  background-color: var(--t-yellow);
+  color: var(--t-black);
+  border: none;
+  padding: 16px 24px;
+  border-radius: 16px;
+  font-weight: 700;
+  font-size: 16px;
   cursor: pointer;
-  transition: all 0.2s ease;
-  font-family: var(--t-font-family, 'Inter', sans-serif);
-  text-align: left;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
 }
 
-.period-btn:hover:not(:disabled) {
-  border-color: var(--t-yellow, #FFDD2D);
-  background: rgba(255, 221, 45, 0.05);
+.t-button:hover:not(:disabled) {
+  transform: scale(1.02);
+  background-color: #F7D000;
 }
 
-.period-btn.has-value {
-  border-color: var(--t-yellow, #FFDD2D);
-  background: rgba(255, 221, 45, 0.08);
+.t-button:disabled { 
+  opacity: 0.6; 
+  cursor: not-allowed; 
 }
 
-.period-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.t-button.sec {
+  background: var(--t-gray-bg);
+  color: var(--t-black);
+  border: 1px solid var(--t-border);
 }
 
-.period-icon {
-  font-size: 1.1rem;
-  flex-shrink: 0;
+.t-button.sec:hover {
+  background: #E8EAED;
 }
 
-.period-text {
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.t-button.pri {
+  background: var(--t-yellow);
 }
 
-.period-separator {
-  color: var(--t-gray-text, #9299A2);
-  font-weight: 500;
-  user-select: none;
+.link-box { 
+  display: flex; 
+  gap: 8px; 
+  width: 100%; 
 }
 
-/* === Всплывающий календарь === */
-.mini-calendar-popup {
-  position: absolute;
-  top: calc(100% + 8px);
+.btn.icon { 
+  flex: 0 0 56px; 
+  padding: 0; 
+  font-size: 20px; 
+  width: 56px;
+}
+
+.actions { 
+  display: flex; 
+  gap: 12px; 
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* --- Стили Модального Окна --- */
+.modal-overlay {
+  position: fixed;
+  top: 0;
   left: 0;
-  z-index: 50;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  box-sizing: border-box;
 }
 
-/* Чтобы календарь не обрезался внутри формы */
-.room-form {
-  position: relative;
-  overflow: visible;
+.modal-content {
+  background: var(--t-white);
+  border-radius: 24px;
+  padding: 24px;
+  width: 100%;
+  max-width: 360px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  animation: modal-slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* === Адаптив для календаря === */
-@media (max-width: 480px) {
-  .period-selector {
-    flex-direction: column;
-    align-items: stretch;
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--t-black);
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: var(--t-gray-text);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.close-btn:hover {
+  color: var(--t-black);
+}
+
+/* Анимации */
+.modal-fade-enter-active,
+.modal-fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.modal-fade-enter-from,
+.modal-fade-leave-to {
+  opacity: 0;
+}
+
+@keyframes modal-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
   }
-  .period-separator {
-    align-self: center;
-    margin: -0.25rem 0;
-  }
-  .mini-calendar-popup {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    top: auto;
-    border-radius: 20px 20px 0 0;
-    max-width: 100%;
-    z-index: 100;
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-/* === Темная тема (под референс) === */
+/* Темная тема */
 @media (prefers-color-scheme: dark) {
   :root {
     --t-white: #000000;
@@ -1019,46 +555,35 @@ label {
     --t-black: #FFFFFF;
     --t-dark-gray: #ECECEC;
     --t-gray-text: #828282;
-    --t-yellow: #FFDD2D;
+    --t-border: #2C2C2C;
   }
 
-  .create-room-page {
-    background-color: var(--t-white);
-    color: var(--t-black);
+  .inp, .s-btn, .t-opt { 
+    background: #1A1A1A; 
+    border-color: #2C2C2C; 
+    color: #FFFFFF; 
   }
 
-  .room-form,
-  .room-created-state {
-    border: 1px solid #2C2C2C;
-  }
-
-  .t-input,
-  .stepper-btn,
-  .toggle-option,
-  .invite-link,
-  .copy-btn {
-    background: var(--t-white);
+  .t-button.sec { 
+    background: #1A1A1A; 
+    color: #FFFFFF;
     border-color: #2C2C2C;
-    color: var(--t-black);
   }
-
-  .t-input:focus {
-    border-color: var(--t-yellow);
-    box-shadow: 0 0 0 3px rgba(255, 221, 45, 0.3);
-  }
-
-  .back-btn:hover,
-  .stepper-btn:hover:not(:disabled),
-  .copy-btn:hover {
+  
+  .t-button.sec:hover {
     background: #2C2C2C;
   }
 
-  .t-button--secondary {
-    background: #2C2C2C;
-    color: var(--t-black);
+  .stepper {
+    background: #1A1A1A;
   }
-  .t-button--secondary:hover {
-    background: #3A3A3A;
+  
+  .t-opt.on {
+    color: #000000;
+  }
+  
+  .modal-content {
+    background: #1A1A1A;
   }
 }
 </style>
