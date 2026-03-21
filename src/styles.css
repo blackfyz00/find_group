@@ -17,6 +17,12 @@
   --t-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+textarea.inp {
+  resize: none; /* Запрещает растягивание */
+  overflow: auto; /* Добавляет скролл, если текста слишком много */
+  min-height: 100px; /* Опционально: задай фиксированную высоту */
+}
+
 body {
   background: var(--t-white);
   background-attachment: fixed;

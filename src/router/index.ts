@@ -4,6 +4,7 @@ import Home from '@/views/Home.vue'
 import Room from '@/views/room.vue'
 import Circle from '@/views/Circle.vue'
 import AuthPage from '@/views/AuthPage.vue'
+import CreateRoom from '@/views/CreateRoom.vue'
 
 
 const routes: RouteRecordRaw[] = [
@@ -18,11 +19,27 @@ const routes: RouteRecordRaw[] = [
     component: Circle,
     props: true},
   { path: '/auth', component: AuthPage},
+  {path: '/create', component: CreateRoom}
 ]
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes
 })
+
+router.beforeEach((to, from, next) => {
+  const isAuthenticated = !!localStorage.getItem('token');
+  
+  // Список страниц, куда пускаем без токена
+  const publicPages = ['/auth']; 
+  const authRequired = !publicPages.includes(to.path);
+
+  if (authRequired && !isAuthenticated) {
+    next('/auth');
+  } else {
+    next();
+  }
+});
+;
 
 export default router

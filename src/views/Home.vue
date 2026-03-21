@@ -39,6 +39,7 @@ import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
+const env_ip = import.meta.env.VITE_API_IP
 
 // 1. Интерфейс теперь полностью совпадает с RoomOut (Backend)
 interface Room {
@@ -57,14 +58,10 @@ const cards = ref<Room[]>([]);
 const fetchRooms = async () => {
   const token = localStorage.getItem('token');
 
-  if (!token) {
-    router.push('/login'); 
-    return;
-  }
   try {
     // В MVP пока хардкодим user_id = 1
     const userId = 1; 
-    const response = await fetch(`http://localhost:8000/users/${userId}/rooms`, {
+    const response = await fetch(`http://${env_ip}:8000/users/${userId}/rooms`, {
     method: 'GET',
     headers: {
       'Authorization': `Bearer ${token}`,

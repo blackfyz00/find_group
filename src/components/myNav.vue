@@ -1,6 +1,7 @@
 <template>
-  <!-- Контейнер навигации -->
-  <nav class="nav-wrapper">
+<!-- Контейнер навигации -->
+<div class="nav-trigger-zone">
+ <nav class="nav-wrapper">
     <div class="nav-container glass-effect">
       
       <!-- Кнопка: Настройки -->
@@ -46,6 +47,7 @@
 
     </div>
   </nav>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -78,12 +80,10 @@ const navigateTo = (path: string) => {
   bottom: 0;
   left: 0;
   width: 100%;
-  z-index: 1000;
+  z-index: 2;
   display: flex;
   justify-content: center; /* Центрируем на десктопе */
-  padding: 1rem 0;
   
-  /* Отступ для iPhone с кнопкой "Домой" */
   padding-bottom: env(safe-area-inset-bottom); 
 }
 
@@ -163,6 +163,43 @@ const navigateTo = (path: string) => {
 .primary-action .icon {
   width: 28px;
   height: 28px;
+}
+
+.nav-trigger-zone {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100px; /* Та самая зона активации */
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end; /* Панель прижата к низу внутри зоны */
+}
+
+.nav-wrapper {
+  /* ease-out делает движение естественным: быстрый старт и мягкая остановка */
+  transition: transform 0.2s ease-out, opacity 0.2s ease-in;
+  
+  /* Скрываем вниз полностью */
+  transform: translateY(120%); 
+  opacity: 0;
+  
+  /* Отступ от края в активном состоянии */
+  padding-bottom: 2rem; 
+  padding-bottom: calc(0.1rem + env(safe-area-inset-bottom));
+}
+
+.nav-trigger-zone:hover .nav-wrapper,
+.nav-trigger-zone:active .nav-wrapper {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+@media (max-width: 767px) {
+  .nav-wrapper {
+    transform: translateY(110%);
+  }
 }
 
 /* Тултипы (подписи) */

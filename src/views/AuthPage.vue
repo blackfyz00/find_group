@@ -68,6 +68,7 @@ const password = ref<string>('');
 const isLoading = ref<boolean>(false);
 const hasError = ref<boolean>(false); 
 const isShaking = ref<boolean>(false);
+const env_ip = import.meta.env.VITE_API_IP
 
 const handleLogin = async () => {
   isLoading.value = true;
@@ -75,8 +76,8 @@ const handleLogin = async () => {
   isShaking.value = false; 
 
   try {
-    const apiUrl = 'http://localhost:8000';
-    
+    const apiUrl = `http://${env_ip}:8000`;
+
     // Эмуляция задержки сети (для теста)
     await new Promise(r => setTimeout(r, 500));
 
