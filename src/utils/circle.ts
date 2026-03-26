@@ -1,4 +1,4 @@
-// src/utils/circle.ts
+у// src/utils/circle.ts
 import { computed, type Ref, type ComputedRef } from 'vue';
 import type { Contribution } from '@/types/budget';
 

@@ -148,11 +148,6 @@
               </div>
             </div>
             
-            <button class="contributor-action" aria-label="Детали">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 5l7 7-7 7"/>
-              </svg>
-            </button>
           </div>
         </div>
         
@@ -172,6 +167,7 @@
       v-model="isModalOpen" 
       :room-id="roomId"
       :currency="breakdown?.budget.currency"
+      :participants="mappedParticipants"
       @submitted="handleContributionSubmitted"
       @closed="onModalClosed"
     />
@@ -213,6 +209,16 @@ const loadData = async () => {
     isLoading.value = false;
   }
 };
+
+const mappedParticipants = computed(() => {
+  if (!breakdown.value) return [];
+  
+  return breakdown.value.contributions.map(c => ({
+    id: c.participant_id || c.id, // Убедитесь, что ID совпадает с тем, что ждет бэкенд
+    name: c.participant_name,
+    avatar: c.participant_avatar // Можно передать и аватар для красоты
+  }));
+});
 
 onMounted(loadData);
 

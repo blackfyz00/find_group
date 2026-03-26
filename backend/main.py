@@ -10,6 +10,8 @@ from auth import router as auth_router, get_current_user
 
 app = FastAPI()
 
+app.include_router(auth_router, tags=["Authentication"])
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"], 
@@ -17,8 +19,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-app.include_router(auth_router, tags=["Authentication"])
 
 @app.get("/users/{user_id}/rooms", response_model=List[RoomOut])
 async def get_user_rooms(

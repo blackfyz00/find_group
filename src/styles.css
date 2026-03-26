@@ -47,7 +47,7 @@ body {
 }
 
 .t-button:hover {
-  transform: scale(1.2); 
+  transform: scale(1.1); 
   background-color: #F7D000; /* Чуть темнее при наведении */
 }
 
@@ -179,36 +179,16 @@ nav::-webkit-scrollbar {
   display: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Фон становится глубоким черным/темно-серым */
-    --t-white: #000000;
-    --t-gray-bg: #1A1A1A; /* Цвет карточек в темной теме */
-    
-    /* Текст инвертируется */
-    --t-black: #FFFFFF;
-    --t-dark-gray: #ECECEC;
-    --t-gray-text: #828282;
+/* Убирает стрелочки во всех браузерах для input[type="number"] */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
 
-    /* Желтый остается прежним или чуть приглушается для мягкости */
-    --t-yellow: #FFDD2D; 
-  }
-
-  body {
-    background-color: var(--t-white);
-    color: var(--t-black);
-  }
-
-  /* Добавляем легкую границу для карточек, чтобы они не сливались */
-  .t-card {
-    border: 1px solid #2C2C2C;
-  }
-
-  /* Инверсия для системных иконок, если они черные */
-  .t-icon-dark {
-    filter: invert(1);
-  }
-
+input[type="number"] {
+  -moz-appearance: textfield; /* Для Firefox */
+  appearance: textfield;
 }
 
 @media (max-width: 900px) {
