@@ -1,0 +1,22 @@
+# mockMessages = [
+#   { message_id: 1, user_id: 1, username: "Артем", content: "Всем привет! Как успехи со сбором?", created_at: "2023-10-01T10:00:00Z" },
+#   { message_id: 2, user_id: 2, username: "Мария", content: "Привет! Потихоньку закидываем. Еще половина осталась.", created_at: "2023-10-01T10:05:00Z" },
+#   { message_id: 3, user_id: 3, username: "Дмитрий", content: "Я сегодня закину 2000р после зарплаты 💸", created_at: "2023-10-01T10:10:00Z" },
+#   { message_id: 4, user_id: 1, username: "Артем", content: "О, супер! Тогда закроем цель на этой неделе.", created_at: "2023-10-01T10:12:00Z" },
+#   { message_id: 5, user_id: 4, username: "Елена", content: "А на что именно мы сейчас собираем? На подарок?", created_at: "2023-10-01T10:15:00Z" },
+#   { message_id: 6, user_id: 2, username: "Мария", content: "Да, на тот большой набор для гриля.", created_at: "2023-10-01T10:16:00Z" },
+#   { message_id: 7, user_id: 5, username: "Иван", content: "Ребят, я добавил 500р. Проверьте, дошли?", created_at: "2023-10-01T10:20:00Z" },
+#   { message_id: 8, user_id: 1, username: "Артем", content: "Да, Ваня, всё пришло. Вижу в истории операций.", created_at: "2023-10-01T10:21:00Z" },
+#   { message_id: 9, user_id: 3, username: "Дмитрий", content: "Кстати, а где будем праздновать?", created_at: "2023-10-01T10:25:00Z" },
+#   { message_id: 10, user_id: 4, username: "Елена", content: "Может на даче у Сани? Там места много.", created_at: "2023-10-01T10:30:00Z" },
+#   { message_id: 11, user_id: 2, username: "Мария", content: "Хорошая идея, я за!", created_at: "2023-10-01T10:32:00Z" },
+#   { message_id: 12, user_id: 5, username: "Иван", content: "Главное, чтобы погода не подвела ☀️", created_at: "2023-10-01T10:35:00Z" },
+#   { message_id: 13, user_id: 1, username: "Артем", content: "Обещают солнце. Я возьму на себя мясо.", created_at: "2023-10-01T10:40:00Z" },
+#   { message_id: 14, user_id: 3, username: "Дмитрий", content: "Я тогда по напиткам пройдусь.", created_at: "2023-10-01T10:42:00Z" },
+#   { message_id: 15, user_id: 4, username: "Елена", content: "А кто купит сам подарок и упакует?", created_at: "2023-10-01T10:45:00Z" },
+#   { message_id: 16, user_id: 2, username: "Мария", content: "Я могу заехать в ТЦ в четверг и всё забрать.", created_at: "2023-10-01T10:47:00Z" },
+#   { message_id: 17, user_id: 1, username: "Артем", content: "Маш, скинь потом чек в общий доступ.", created_at: "2023-10-01T10:50:00Z" },
+#   { message_id: 18, user_id: 5, username: "Иван", content: "Ок, ждем четверга.", created_at: "2023-10-01T10:55:00Z" },
+#   { message_id: 19, user_id: 3, username: "Дмитрий", content: "Уже не терпится вручить! Он точно удивится.", created_at: "2023-10-01T11:00:00Z" },
+#   { message_id: 20, user_id: 1, username: "Артем", content: "Это точно. Ладно, погнали работать! 🚀", created_at: "2023-10-01T11:05:00Z" }
+# ];

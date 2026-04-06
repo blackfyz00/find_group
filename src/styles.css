@@ -170,11 +170,6 @@ nav::-webkit-scrollbar {
   display: block;
 }
 
-.to_right_up {
-  position: absolute;
-  top: 1rem;
-  right: 3rem;
-}
 .nav-container::-webkit-scrollbar {
   display: none;
 }
@@ -189,10 +184,4 @@ input[type="number"]::-webkit-outer-spin-button {
 input[type="number"] {
   -moz-appearance: textfield; /* Для Firefox */
   appearance: textfield;
-}
-
-@media (max-width: 900px) {
-  .to_right_up {
-  right: 1rem;
-}
 }

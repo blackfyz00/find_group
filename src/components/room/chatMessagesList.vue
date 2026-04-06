@@ -47,7 +47,7 @@ const containerRef = ref<HTMLElement | null>(null);
 
 // Проверка: мое ли сообщение
 const isOwnMessage = (msg: any) => {
-  return msg.user_id === props.currentUserId;
+  return Number(msg.user_id) === Number(props.currentUserId);
 };
 
 // Получение инициалов
@@ -92,15 +92,16 @@ defineExpose({
 <style scoped>
 .chat-messages {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 12px;
   padding: 10px;
   overflow-y: auto;
+  min-height: 0; 
 }
 
 .chat-spacer {
-  flex-grow: 1;
-  order: -1;
+  display: none; 
 }
 
 .chat-messages::-webkit-scrollbar {
@@ -138,6 +139,7 @@ defineExpose({
   background-color: #fff9c4; 
   border-radius: 16px 16px 4px 16px; 
   border-bottom-left-radius: 16px; 
+  padding-right: 2rem;
   color: #000;
 }
 

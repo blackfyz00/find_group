@@ -77,6 +77,7 @@ const navigateTo = (path: string) => {
 
 .nav-wrapper {
   position: fixed;
+  padding-bottom: 0rem;
   bottom: 0;
   left: 0;
   width: 100%;
@@ -91,7 +92,6 @@ const navigateTo = (path: string) => {
   display: flex;
   align-items: center;
   gap: 1.5rem;
-  padding: 0.75rem 1.5rem;
   border-radius: 100px;
   
   /* Эффект матового стекла */
@@ -108,7 +108,6 @@ const navigateTo = (path: string) => {
   background: none;
   border: none;
   cursor: pointer;
-  padding: 0.5rem;
   border-radius: 50%;
   color: var(--nav-text);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -170,7 +169,7 @@ const navigateTo = (path: string) => {
   bottom: 0;
   left: 0;
   width: 100%;
-  height: 100px; /* Та самая зона активации */
+  height: 40px; /* Та самая зона активации */
   z-index: 2;
   display: flex;
   justify-content: center;
@@ -178,15 +177,14 @@ const navigateTo = (path: string) => {
 }
 
 .nav-wrapper {
-  /* ease-out делает движение естественным: быстрый старт и мягкая остановка */
+  position: relative; 
   transition: transform 0.2s ease-out, opacity 0.2s ease-in;
   
   /* Скрываем вниз полностью */
-  transform: translateY(120%); 
+  transform: translateY(95%); 
   opacity: 0;
   
   /* Отступ от края в активном состоянии */
-  padding-bottom: 2rem; 
   padding-bottom: calc(0.1rem + env(safe-area-inset-bottom));
 }
 

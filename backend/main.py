@@ -79,7 +79,6 @@ async def get_room_detail(
         .outerjoin(User, Message.user_id == User.user_id)
         .where(Message.room_id == room_id)
         .order_by(Message.created_at.desc())
-        .limit(10)
     )
     msg_res = await db.execute(msg_query)
     

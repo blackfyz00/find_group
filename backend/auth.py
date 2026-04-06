@@ -82,5 +82,5 @@ async def login(
             detail="Неверный email или пароль"
         )
     
-    access_token = create_access_token(data={"sub": user.email})
+    access_token = create_access_token(data={"sub": user.email, "user_id": user.user_id})
     return {"access_token": access_token, "token_type": "bearer"}
