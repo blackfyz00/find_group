@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'http',
     cleartext: true,
-    allowNavigation: ['192.168.1.88'] 
+    allowNavigation: ['*.local', '*.lhr.life'] 
 }
 };
 

@@ -1,148 +1,175 @@
-<template>
-  <div class="room-container">
-    <!-- Верхняя панель -->
-    <div class="top-bar">
-      <button class="back-btn" @click="goBack" aria-label="Назад">←</button>
-      <h2 class="room-title">{{ roomName }}</h2>
-    </div>
-
-    <!-- Компонент круга -->
-    <BudgetCircle 
-      :current-amount="currentAmount" 
-      :max-amount="maxAmount" 
-      :currency="currency"
-      @click="goToBreakdown"
-    />
-
-    <!-- Чат / активность -->
-    <div class="chat-section">
-      <div class="chat-header">
-        <h3>Активность</h3>
-        <span class="chat-count">{{ messages.length }} сообщений</span>
+  <template>
+    <div class="room-container">
+      <!-- Верхняя панель -->
+      <div class="top-bar">
+        <button class="back-btn" @click="goBack" aria-label="Назад">←</button>
+        <h2 class="room-title">{{ roomName }}</h2>
       </div>
 
-      <!-- Список сообщений -->
-      <ChatMessagesList 
-        :messages="messages" 
-        :current-user-id="currentUserId"
+      <!-- Компонент круга -->
+      <BudgetCircle 
+        :current-amount="currentAmount" 
+        :max-amount="maxAmount" 
+        :currency="currency"
+        @click="goToBreakdown"
       />
 
-      <!-- Форма ввода (теперь отдельный компонент) -->
-      <ChatInputForm 
-        :is-sending="isSending" 
-        @submit="handleSendMessage"
-      />
+      <!-- Чат / активность -->
+      <div class="chat-section">
+        <div class="chat-header">
+          <h3>Активность</h3>
+          <span class="chat-count">{{ messages.length }} сообщений</span>
+        </div>
+
+        <!-- Список сообщений -->
+        <ChatMessagesList 
+          :messages="messages" 
+          :current-user-id="currentUserId"
+        />
+
+        <!-- Форма ввода (теперь отдельный компонент) -->
+        <ChatInputForm 
+          :is-sending="isSending" 
+          @submit="handleSendMessage"
+        />
+      </div>
     </div>
-  </div>
-</template>
+  </template>
 
-<script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
-import { useRouter, useRoute } from 'vue-router';
-import BudgetCircle from '../components/room/budgetCircle.vue'; 
-import ChatMessagesList from '../components/room/chatMessagesList.vue';
-import ChatInputForm from '../components/room/chatInputForm.vue'; // Новый импорт
+  <script setup lang="ts">
+  import { ref, computed, onMounted, onUnmounted} from 'vue';
+  import { useRouter, useRoute } from 'vue-router';
+  import BudgetCircle from '../components/room/budgetCircle.vue'; 
+  import ChatMessagesList from '../components/room/chatMessagesList.vue';
+  import ChatInputForm from '../components/room/chatInputForm.vue'; // Новый импорт
+  import { API_URL } from '../utils/ip_get';
 
-const router = useRouter();
-const route = useRoute();
-const roomId = computed(() => parseInt(route.params.id as string, 10));
+  const router = useRouter();
+  const route = useRoute();
+  const roomId = computed(() => parseInt(route.params.id as string, 10));
 
-// Данные комнаты
-const roomName = ref('Загрузка...');
-const currentAmount = ref(0);
-const maxAmount = ref(0);
-const currency = ref('RUB');
-const currentUserId = ref<number | null>(null); 
-const env_ip = import.meta.env.VITE_API_IP
-const apiUrl = `${env_ip}:8000`;
+  // Данные комнаты
+  const roomName = ref('Загрузка...');
+  const currentAmount = ref(0);
+  const maxAmount = ref(0);
+  const currency = ref('RUB');
+  const currentUserId = ref<number | null>(null); 
+  const apiUrl = `${API_URL}`;
 
-// Сообщения
-const messages = ref<any[]>([]); 
-// newMessage больше не нужен здесь, он внутри ChatInputForm
-const isSending = ref(false);
+  // Сообщения
+  const messages = ref<any[]>([]); 
+  const socket = ref<WebSocket | null>(null);
+  const isSending = ref(false);
 
-// Утилиты
-const goBack = () => router.back();
-const goToBreakdown = () => {
-  router.push(`/room/${roomId.value}/breakdown`);
-};
+  // Утилиты
+  const goBack = () => router.back();
+  const goToBreakdown = () => {
+    router.push(`/room/${roomId.value}/breakdown`);
+  };
 
-const loadRoomData = async () => {
-  const token = localStorage.getItem('token');
-  if (!token) {
-  console.warn("Токен отсутствует");
-  return;
-  }
-  try {
-    const base64Payload = token.split('.')[1] ?? ''; 
-    const payload = JSON.parse(atob(base64Payload)); 
-    
-    currentUserId.value = payload.user_id || payload.sub; 
-  } catch (e) {
-    console.warn("Не удалось декодировать токен");
-  }
+  const connectWS = () => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
 
-  try {
-    const res = await fetch(`http://${apiUrl}/rooms/${roomId.value}`, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
+    // Формируем URL (меняем http на ws)
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    // Удаляем протокол из API_URL, чтобы склеить правильно
+    const host = API_URL.replace(/^https?:\/\//, '');
+    const wsUrl = `${wsProtocol}//${host}/ws/rooms/${roomId.value}`;
+
+    socket.value = new WebSocket(wsUrl);
+
+    socket.value.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      const exists = messages.value.some(m => m.message_id === data.message_id);
+      if (!exists) {
+        messages.value.push(data); 
       }
-    });
+    };
 
-    if (!res.ok) throw new Error('Комната не найдена');
-    
-    const data = await res.json();
+    socket.value.onclose = () => {
+      console.warn("WebSocket закрыт. Попытка переподключения через 3 сек...");
+      setTimeout(connectWS, 3000);
+    };
+  };
 
-    roomName.value = data.name;
-    currentAmount.value = Number(data.current_budget);
-    maxAmount.value = Number(data.goal_amount);
-    currency.value = data.currency;
-    messages.value = data.messages || [];
+  const loadRoomData = async () => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+    console.warn("Токен отсутствует");
+    return;
+    }
+    try {
+      const base64Payload = token.split('.')[1] ?? ''; 
+      const payload = JSON.parse(atob(base64Payload)); 
+      
+      currentUserId.value = payload.user_id || payload.sub; 
+    } catch (e) {
+      console.warn("Не удалось декодировать токен");
+    }
 
-  } catch (err) {
-    console.error('Ошибка загрузки данных:', err);
-  }
-};
+    try {
+      const res = await fetch(`${apiUrl}/rooms/${roomId.value}`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
 
-// Новая функция-обработчик, которую вызывает форма
-const handleSendMessage = async (text: string) => {
-  const token = localStorage.getItem('token');
-  if (!token) return;
+      if (!res.ok) throw new Error('Комната не найдена');
+      
+      const data = await res.json();
 
-  isSending.value = true;
+      roomName.value = data.name;
+      currentAmount.value = Number(data.current_budget);
+      maxAmount.value = Number(data.goal_amount);
+      currency.value = data.currency;
+      messages.value = (data.messages || []).reverse();
 
-  try {
-    const res = await fetch(`http://${env_ip}:8000/rooms/${roomId.value}/messages`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ content: text })
-    });
+    } catch (err) {
+      console.error('Ошибка загрузки данных:', err);
+    }
+  };
 
-    if (!res.ok) throw new Error('Ошибка отправки');
+  // Новая функция-обработчик, которую вызывает форма
+  const handleSendMessage = async (text: string) => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
 
-    const newMsg = await res.json();
-    messages.value.push(newMsg);
-    // Форма сама очистила поле после эмитта, но если бы нам нужно было управление очисткой из родителя,
-    // мы могли бы передать пропс clearKey или использовать ref. 
-    // В текущей реализации форма очищает себя сама сразу после emit.
+    isSending.value = true;
+    try {
+      const res = await fetch(`${API_URL}/rooms/${roomId.value}/messages`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ content: text })
+      });
 
-  } catch (err) {
-    console.error('Ошибка отправки сообщения:', err);
-    alert('Не удалось отправить сообщение');
-    // Примечание: если ошибка, поле в форме уже очищено. 
-    // Если нужно оставить текст при ошибке, логику очистки в ChatInputForm нужно усложнить.
-  } finally {
-    isSending.value = false;
-  }
-};
+      if (!res.ok) throw new Error('Ошибка отправки');
+      
+      // ВАЖНО: Мы НЕ делаем messages.value.push(newMsg) здесь!
+      // Сообщение прилетит автоматически через socket.onmessage для всех.
+      
+    } catch (err) {
+      console.error('Ошибка отправки:', err);
+      alert('Не удалось отправить');
+    } finally {
+      isSending.value = false;
+    }
+  };
 
-onMounted(loadRoomData);
-</script>
+  onMounted(async () => {
+    await loadRoomData(); // Сначала база
+    connectWS();           // Потом "живой" эфир
+  });
+
+  onUnmounted(() => {
+    if (socket.value) socket.value.close(); // Закрываем при уходе
+  });
+  </script>
 
 <style scoped>
 .room-container {

@@ -39,7 +39,7 @@ import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
-const env_ip = import.meta.env.VITE_API_IP
+import { API_URL } from '../utils/ip_get';
 
 // 1. Интерфейс теперь полностью совпадает с RoomOut (Backend)
 interface Room {
@@ -61,7 +61,8 @@ const fetchRooms = async () => {
   try {
     // В MVP пока хардкодим user_id = 1
     const userId = 1; 
-    const response = await fetch(`http://${env_ip}:8000/users/${userId}/rooms`, {
+    const response = await fetch(`${API_URL}/users/${userId}/rooms`, {
+    // const response = await fetch(`${API_URL}:8000/users/${userId}/rooms`, {
     method: 'GET',
     headers: {
       'Authorization': `Bearer ${token}`,
@@ -210,4 +211,26 @@ const openRoom = (id: number) => {
     box-shadow: 0 10px 20px rgba(0,0,0,0.3);
   }
 }
+
+@media (max-width: 896px) {
+.my-rooms-grid {
+  /* Оставляем grid, но центрируем */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); 
+  justify-content: center;
+}
+
+.card-image-container {
+  height: 100px; /* Уменьшаем высоту контейнера картинки, чтобы карточка стала компактнее */
+}
+
+.main-header.to_center {
+  display: block;          /* Делаем блочным для работы margin */
+  margin-left: auto;       /* Магическое выравнивание */
+  margin-right: auto;      /* по центру */
+  text-align: center;      /* Текст внутри заголовка по центру */
+  width: fit-content;      /* Ширина только по контенту */
+}
+}
+
 </style>

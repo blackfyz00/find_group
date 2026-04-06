@@ -22,6 +22,7 @@ export interface Contribution {
   id: string;
   participant_id: string;
   participant_name: string;
+  participant_avatar?: string;
   amount: number;
   percentage: number;
   color: string;

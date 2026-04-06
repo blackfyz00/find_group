@@ -1,14 +1,16 @@
 from typing import List
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, status, WebSocket
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.middleware.cors import CORSMiddleware
 from models import Room, RoomMember, Contribution, Message, User
-from schemas import RoomOut, RoomDetailOut
+from schemas import RoomOut, RoomDetailOut, MessageOut, MessageCreate
 from database import get_db
 from auth import router as auth_router, get_current_user
+from connectionManager import ConnectionManager
 
 app = FastAPI()
+manager = ConnectionManager()
 
 app.include_router(auth_router, tags=["Authentication"])
 
@@ -101,4 +103,44 @@ async def get_room_detail(
         "current_budget": total_budget,
         "messages": messages_data
     }
-    
+
+@app.websocket("/ws/rooms/{room_id}")
+async def websocket_endpoint(websocket: WebSocket, room_id: int):
+    await manager.connect(websocket, room_id)
+    try:
+        while True:
+            # Ожидаем данных, чтобы поддерживать соединение живым
+            await websocket.receive_text()
+    except:
+        manager.disconnect(websocket, room_id)
+
+@app.post("/rooms/{room_id}/messages", response_model=MessageOut) # Используем вашу схему
+async def create_message(
+    room_id: int, 
+    payload: MessageCreate, # Используем новую схему для входящего текста
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # 1. Сохраняем в базу
+    new_msg = Message(
+        content=payload.content,
+        room_id=room_id,
+        user_id=current_user.user_id
+    )
+    db.add(new_msg)
+    await db.commit()
+    await db.refresh(new_msg)
+
+    # 2. Формируем данные по структуре MessageOut
+    socket_data = {
+        "message_id": new_msg.message_id,
+        "content": new_msg.content,
+        "user_id": new_msg.user_id,
+        "username": current_user.username,
+        "created_at": new_msg.created_at.isoformat() # Превращаем дату в строку для JSON
+    }
+
+    # 3. Рассылаем через сокет
+    await manager.broadcast_to_room(room_id, socket_data)
+
+    return socket_data

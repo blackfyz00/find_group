@@ -40,3 +40,6 @@ class RoomDetailOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+class MessageCreate(BaseModel):
+    content: str

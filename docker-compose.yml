@@ -5,7 +5,6 @@ services:
   db:
     image: postgres:16
     container_name: project_t-db
-    restart: unless-stopped
     ports:
       - "5432:5432"
     volumes:
@@ -43,6 +42,14 @@ services:
     networks:
       - project_t-network
 
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --url http://api:8000 --protocol http2 # Туннель обращается к сервису 'backend' внутри сети Docker
+    depends_on:
+      - api
+    networks:
+      - project_t-network
+      
 volumes:
   projects_data:
 
