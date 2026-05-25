@@ -5,7 +5,6 @@ services:
   db:
     image: postgres:16
     container_name: project_t-db
-    restart: unless-stopped
     ports:
       - "5432:5432"
     volumes:
@@ -42,6 +41,15 @@ services:
         condition: service_healthy
     networks:
       - project_t-network
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://host.docker.internal:5173 --protocol http2
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - project_t-network
+
 
 volumes:
   projects_data:

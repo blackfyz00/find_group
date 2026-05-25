@@ -5,6 +5,7 @@ import Room from '@/views/room.vue'
 import Circle from '@/views/Circle.vue'
 import AuthPage from '@/views/AuthPage.vue'
 import CreateRoom from '@/views/CreateRoom.vue'
+import RegisterPage from '@/views/RegisterPage.vue'
 
 
 const routes: RouteRecordRaw[] = [
@@ -13,13 +14,18 @@ const routes: RouteRecordRaw[] = [
     path: '/room/:id',
     component: Room,
     name: 'Room',
-    props: true // 3. Важно: передает id как prop в компонент
+    props: true
   },
   {path: '/room/:id/breakdown', 
     component: Circle,
     props: true},
-  { path: '/auth', component: AuthPage},
-  {path: '/create', component: CreateRoom}
+  {path: '/auth', component: AuthPage},
+  {path: '/create', component: CreateRoom},
+  {
+    path: '/register',
+    name: 'register',
+    component: RegisterPage
+  }
 ]
 
 const router = createRouter({
@@ -31,7 +37,7 @@ router.beforeEach((to, from, next) => {
   const isAuthenticated = !!localStorage.getItem('token');
   
   // Список страниц, куда пускаем без токена
-  const publicPages = ['/auth']; 
+  const publicPages = ['/auth', '/register']; // Добавил /register
   const authRequired = !publicPages.includes(to.path);
 
   if (authRequired && !isAuthenticated) {
@@ -40,6 +46,5 @@ router.beforeEach((to, from, next) => {
     next();
   }
 });
-;
 
 export default router

@@ -113,12 +113,16 @@
 import { ref, reactive, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import CalendarModal from '../components/create_room/CalendarModal.vue';
+import { API_URL } from '../utils/ip_get';
 
 const router = useRouter();
+
 const loading = ref(false);
 const success = ref(false);
 const copied = ref(false);
-const roomId = ref<string | null>(null);
+
+const roomId = ref<number | null>(null);
+const inviteCode = ref<string | null>(null);   // ← новое
 
 // Состояние модального окна
 const isCalendarOpen = ref(false);
@@ -134,25 +138,24 @@ const f = reactive({
   end: ''    
 });
 
+const link = computed(() => {
+  return inviteCode.value 
+    ? `${location.origin}/join/${inviteCode.value}` 
+    : '';
+});
+
 const onDateConfirm = (field: 'start' | 'end', date: string) => {
   f[field] = date;
-  
-  // Логика сброса конца, если изменили старт
   if (field === 'start' && f.end && f.end < f.start) {
     f.end = '';
   }
-  
   isCalendarOpen.value = false;
   activeField.value = null;
 };
 
-const today = new Date().toISOString().split('T')[0];
-const link = computed(() => roomId.value ? `${location.origin}/join/${roomId.value}` : '');
-
 const goBack = () => router.back();
-const goToRoom = () => router.push(`/rooms/${roomId.value}`);
+const goToRoom = () => router.push(`/room/${roomId.value}`);
 
-// Форматирование даты для отображения в инпуте (ДД.ММ.ГГГГ)
 const formatDate = (dateStr: string) => {
   if (!dateStr) return '';
   const [y, m, d] = dateStr.split('-');
@@ -164,54 +167,72 @@ const openCalendar = (field: 'start' | 'end') => {
   isCalendarOpen.value = true;
 };
 
-const closeCalendar = () => {
-  isCalendarOpen.value = false;
-  activeField.value = null;
-};
-
-// const onDateConfirm = (payload: { start: string, end?: string }) => {
-//   if (activeField.value) {
-//     // Для режима single берем start из payload
-//     f[activeField.value] = payload.start;
-    
-//     // Логика сброса конца, если изменили старт и конец стал меньше старта
-//     if (activeField.value === 'start' && f.end && f.end < f.start) {
-//       f.end = '';
-//     }
-//   }
-//   closeCalendar();
-// };
-
 const submit = async () => {
   loading.value = true;
   try {
-    await new Promise(r => setTimeout(r, 800)); 
-    roomId.value = 'xyz-123';
+    const token = localStorage.getItem('token');
+    
+    const response = await fetch(`${API_URL}/rooms`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        name: f.theme,
+        description: f.desc || null,
+        currency: f.cur,
+        goal_amount: 50000.00
+      })
+    });
+
+    const data = await response.json();   // ← вынесли вверх
+
+    console.log('🔍 Полный ответ от сервера:', data); // ← очень важно!
+
+    if (!response.ok) {
+      throw new Error(data.detail || 'Ошибка создания комнаты');
+    }
+
+    roomId.value = data.room_id;
+    inviteCode.value = data.invite_code;
+
+    if (!inviteCode.value) {
+      console.warn('⚠️ invite_code не пришёл от бэкенда!');
+    }
+
     success.value = true;
-    copy();
-  } catch (e) {
-    alert('Ошибка');
+
+  } catch (e: any) {
+    console.error(e);
+    alert(e.message || 'Ошибка при создании комнаты');
   } finally {
     loading.value = false;
   }
 };
 
 const copy = async () => {
+  if (!link.value) return;
   await navigator.clipboard.writeText(link.value);
   copied.value = true;
   setTimeout(() => copied.value = false, 2000);
 };
 
 const share = async () => {
-  if (navigator.share) await navigator.share({ title: f.theme, url: link.value });
-  else copy();
+  if (navigator.share && link.value) {
+    await navigator.share({ 
+      title: f.theme, 
+      text: 'Присоединяйся к нашей группе!',
+      url: link.value 
+    });
+  } else {
+    copy();
+  }
 };
 </script>
 
 <style scoped>
-/* ... (Ваши предыдущие стили остаются без изменений, кроме добавления стилей модалки ниже) ... */
 
-/* Убираем стрелочки для number input */
 input.inp::-webkit-outer-spin-button,
 input.inp::-webkit-inner-spin-button {
   -webkit-appearance: none;

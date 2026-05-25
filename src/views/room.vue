@@ -7,41 +7,52 @@
     </div>
 
     <!-- Компонент круга -->
-    <BudgetCircle 
+    <BudgetCircle
+      v-if="!isChatExpanded" 
       :current-amount="currentAmount" 
       :max-amount="maxAmount" 
       :currency="currency"
       @click="goToBreakdown"
     />
 
-    <!-- Чат / активность -->
-    <div class="chat-section">
-      <div class="chat-header">
-        <h3>Активность</h3>
-        <span class="chat-count">{{ messages.length }} сообщений</span>
+    <div :class="['chat-section', { 'full-screen': isChatExpanded }]">
+      
+      <!-- Шапка чата (нажми, чтобы свернуть/развернуть) -->
+      <div class="chat-header" @click="toggleChat">
+        <div class="header-left">
+          <h3>Активность</h3>
+          <span class="chat-count">{{ messages.length }} сообщений</span>
+        </div>
+        
+        <!-- Кнопка-переключатель -->
+        <span class="expand-icon">
+          {{ isChatExpanded ? '↙ Свернуть' : '↗ Во весь экран' }}
+        </span>
       </div>
 
-      <!-- Список сообщений -->
+      <!-- Список сообщений (всегда внутри этого блока) -->
       <ChatMessagesList 
         :messages="messages" 
         :current-user-id="currentUserId"
       />
 
-      <!-- Форма ввода (теперь отдельный компонент) -->
+      <!-- Форма ввода (всегда внутри этого блока) -->
       <ChatInputForm 
         :is-sending="isSending" 
         @submit="handleSendMessage"
       />
     </div>
+
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted} from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import BudgetCircle from '../components/room/budgetCircle.vue'; 
 import ChatMessagesList from '../components/room/chatMessagesList.vue';
 import ChatInputForm from '../components/room/chatInputForm.vue'; // Новый импорт
+import { API_URL } from '../utils/ip_get';
 
 const router = useRouter();
 const route = useRoute();
@@ -53,18 +64,48 @@ const currentAmount = ref(0);
 const maxAmount = ref(0);
 const currency = ref('RUB');
 const currentUserId = ref<number | null>(null); 
-const env_ip = import.meta.env.VITE_API_IP
-const apiUrl = `${env_ip}:8000`;
+const apiUrl = `${API_URL}`;
 
 // Сообщения
+const isChatExpanded = ref(false);
 const messages = ref<any[]>([]); 
-// newMessage больше не нужен здесь, он внутри ChatInputForm
+const socket = ref<WebSocket | null>(null);
 const isSending = ref(false);
 
 // Утилиты
 const goBack = () => router.back();
 const goToBreakdown = () => {
   router.push(`/room/${roomId.value}/breakdown`);
+};
+
+const toggleChat = () => {
+  isChatExpanded.value = !isChatExpanded.value;
+};
+
+const connectWS = () => {
+  const token = localStorage.getItem('token');
+  if (!token) return;
+
+  // Формируем URL (меняем http на ws)
+  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  // Удаляем протокол из API_URL, чтобы склеить правильно
+  const host = API_URL.replace(/^https?:\/\//, '');
+  const wsUrl = `${wsProtocol}//${host}/ws/rooms/${roomId.value}`;
+
+  socket.value = new WebSocket(wsUrl);
+
+  socket.value.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    const exists = messages.value.some(m => m.message_id === data.message_id);
+    if (!exists) {
+      messages.value.push(data); 
+    }
+  };
+
+  socket.value.onclose = () => {
+    console.warn("WebSocket закрыт. Попытка переподключения через 3 сек...");
+    setTimeout(connectWS, 3000);
+  };
 };
 
 const loadRoomData = async () => {
@@ -77,13 +118,13 @@ const loadRoomData = async () => {
     const base64Payload = token.split('.')[1] ?? ''; 
     const payload = JSON.parse(atob(base64Payload)); 
     
-    currentUserId.value = payload.user_id || payload.sub; 
+    currentUserId.value = Number(payload.user_id);
   } catch (e) {
     console.warn("Не удалось декодировать токен");
   }
 
   try {
-    const res = await fetch(`http://${apiUrl}/rooms/${roomId.value}`, {
+    const res = await fetch(`${apiUrl}/rooms/${roomId.value}`, {
       method: 'GET',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -99,7 +140,7 @@ const loadRoomData = async () => {
     currentAmount.value = Number(data.current_budget);
     maxAmount.value = Number(data.goal_amount);
     currency.value = data.currency;
-    messages.value = data.messages || [];
+    messages.value = (data.messages || []).reverse();
 
   } catch (err) {
     console.error('Ошибка загрузки данных:', err);
@@ -112,9 +153,8 @@ const handleSendMessage = async (text: string) => {
   if (!token) return;
 
   isSending.value = true;
-
   try {
-    const res = await fetch(`http://${env_ip}:8000/rooms/${roomId.value}/messages`, {
+    const res = await fetch(`${API_URL}/rooms/${roomId.value}/messages`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -124,32 +164,34 @@ const handleSendMessage = async (text: string) => {
     });
 
     if (!res.ok) throw new Error('Ошибка отправки');
-
-    const newMsg = await res.json();
-    messages.value.push(newMsg);
-    // Форма сама очистила поле после эмитта, но если бы нам нужно было управление очисткой из родителя,
-    // мы могли бы передать пропс clearKey или использовать ref. 
-    // В текущей реализации форма очищает себя сама сразу после emit.
-
+    
+    // ВАЖНО: Мы НЕ делаем messages.value.push(newMsg) здесь!
+    // Сообщение прилетит автоматически через socket.onmessage для всех.
+    
   } catch (err) {
-    console.error('Ошибка отправки сообщения:', err);
-    alert('Не удалось отправить сообщение');
-    // Примечание: если ошибка, поле в форме уже очищено. 
-    // Если нужно оставить текст при ошибке, логику очистки в ChatInputForm нужно усложнить.
+    console.error('Ошибка отправки:', err);
+    alert('Не удалось отправить');
   } finally {
     isSending.value = false;
   }
 };
 
-onMounted(loadRoomData);
+onMounted(async () => {
+  await loadRoomData(); // Сначала база
+  connectWS();           // Потом "живой" эфир
+});
+
+onUnmounted(() => {
+  if (socket.value) socket.value.close(); // Закрываем при уходе
+});
 </script>
 
 <style scoped>
 .room-container {
   display: flex;
   flex-direction: column;
-  height: 90vh;
-  padding: 20px;
+  height: 100vh;
+  padding: 3rem;
   background-color: var(--t-white);
   color: var(--t-black);
   box-sizing: border-box;
@@ -188,8 +230,25 @@ onMounted(loadRoomData);
   max-height: 600px;
   box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
   display: flex;
+  transition: all 0.3s ease;
   flex-direction: column;
   box-sizing: border-box;
+}
+
+.chat-section.full-screen {
+  left: 0;
+  position: fixed;
+  top: 12px;
+  bottom: 0;
+  justify-content: center;
+  padding: 36px; 
+  max-height: 800px;
+  width: 100%;
+  height: 100%;
+  z-index: 10;
+  background: white;
+  display: flex;
+  flex-direction: column;
 }
 
 .chat-header {

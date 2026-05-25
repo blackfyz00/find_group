@@ -6,13 +6,14 @@
       :key="msg.message_id" 
       :class="['message', isOwnMessage(msg) ? 'right' : 'left']"
     >
-      <!-- Аватар для чужих сообщений -->
+      <!-- Аватар только для ЧУЖИХ сообщений (слева) -->
       <div v-if="!isOwnMessage(msg)" class="avatar">
         {{ getInitials(msg.username) }}
       </div>
       
       <!-- Пузырь сообщения -->
-      <div :class="['bubble', isOwnMessage(msg) ? 'yellow' : '']">
+      <!-- Добавляем класс 'own-bubble' если сообщение моё -->
+      <div :class="['bubble', isOwnMessage(msg) ? 'own-bubble' : '']">
         <p>{{ msg.content }}</p>
         <span class="time">{{ formatTime(msg.created_at) }}</span>
       </div>
@@ -46,7 +47,7 @@ const containerRef = ref<HTMLElement | null>(null);
 
 // Проверка: мое ли сообщение
 const isOwnMessage = (msg: any) => {
-  return msg.user_id === props.currentUserId;
+  return Number(msg.user_id) === Number(props.currentUserId);
 };
 
 // Получение инициалов
@@ -90,13 +91,17 @@ defineExpose({
 
 <style scoped>
 .chat-messages {
-  flex: 1;
-  overflow-y: auto;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 12px;
   padding: 10px;
-  min-height: 0; /* Критично для flex-скролла */
+  overflow-y: auto;
+  min-height: 0; 
+}
+
+.chat-spacer {
+  display: none; 
 }
 
 .chat-messages::-webkit-scrollbar {
@@ -112,6 +117,7 @@ defineExpose({
   align-items: flex-end;
   gap: 8px;
   max-width: 85%;
+  width: fit-content;
 }
 
 .message.left {
@@ -120,13 +126,21 @@ defineExpose({
 
 .message.right {
   align-self: flex-end;
-  flex-direction: row-reverse;
+  flex-direction: row;
 }
 
 .message.system {
   align-self: center;
   justify-content: center;
   max-width: 100%;
+}
+
+.bubble.own-bubble {
+  background-color: #fff9c4; 
+  border-radius: 16px 16px 4px 16px; 
+  border-bottom-left-radius: 16px; 
+  padding-right: 2rem;
+  color: #000;
 }
 
 .message.system span {
