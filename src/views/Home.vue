@@ -3,8 +3,21 @@
     <h1>Мои группы</h1>
   </div>
 
-  <div class="my-rooms-grid">
-    <!-- v-for теперь работает с массивом из API -->
+  <!-- Если групп нет -->
+  <div v-if="cards.length === 0" class="empty-state">
+    <div class="empty-content">
+      <div class="empty-emoji">🏠</div>
+      <h3>Пока нет групп</h3>
+      <p>Создайте первую группу и начните совместные путешествия или расходы</p>
+      
+      <button @click="createNewRoom" class="create-btn">
+        Создать группу
+      </button>
+    </div>
+  </div>
+
+  <!-- Сетка с группами -->
+  <div v-else class="my-rooms-grid">
     <div 
       v-for="card in cards" 
       :key="card.room_id" 
@@ -15,7 +28,6 @@
         @click="openRoom(card.room_id)"
       >
         <div class="card-image-container">
-          <!-- Заменили card.image на card.image_url -->
           <img 
             :src="card.image_url" 
             alt="Group cover" 
@@ -26,7 +38,6 @@
 
         <div class="card-content">
           <h3 class="card-title">{{ card.name }}</h3>
-          <!-- Можно выводить описание, если оно есть -->
           <span class="card-subtitle">{{ card.description || 'Отправьтесь к путешествию' }}</span>
         </div>
       </div>
@@ -37,48 +48,71 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-
-const router = useRouter();
 import { API_URL } from '../utils/ip_get';
 
-// 1. Интерфейс теперь полностью совпадает с RoomOut (Backend)
+const router = useRouter();
+
 interface Room {
   room_id: number;
   name: string;
   description?: string;
   currency: string;
   created_at: string;
-  image_url?: string; // Поле из бэкенда
+  image_url?: string;
+  invite_code?: string;
 }
 
-// 2. Делаем массив реактивным (сначала пустой)
 const cards = ref<Room[]>([]);
 
-// 3. Функция для запроса данных
-const fetchRooms = async () => {
+// Получаем user_id из токена (самый правильный способ)
+const getCurrentUserId = (): number | null => {
   const token = localStorage.getItem('token');
+  if (!token) return null;
 
   try {
-    // В MVP пока хардкодим user_id = 1
-    const userId = 1; 
-    const response = await fetch(`${API_URL}/users/${userId}/rooms`, {
-    // const response = await fetch(`${API_URL}:8000/users/${userId}/rooms`, {
-    method: 'GET',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json'
-    }
-  });
-    
-    if (!response.ok) throw new Error('Ошибка при загрузке');
-    
-    cards.value = await response.json();
-  } catch (error) {
-    console.error("Не удалось получить список комнат:", error);
+    // Если элемента [1] нет, передастся пустая строка ''
+    const payload = JSON.parse(atob(token.split('.')[1] ?? ''));
+    return payload.user_id || payload.sub?.user_id || null;
+  } catch {
+    return null;
   }
 };
 
-// 4. Вызываем загрузку при монтировании компонента
+const fetchRooms = async () => {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    console.error("Нет токена");
+    return;
+  }
+
+  const userId = getCurrentUserId();
+  if (!userId) {
+    console.error("Не удалось получить user_id из токена");
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_URL}/users/${userId}/rooms`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    });
+
+    if (!response.ok) {
+      if (response.status === 403) {
+        console.error("403: Нет прав доступа к комнатам этого пользователя");
+      }
+      throw new Error(`Ошибка ${response.status}`);
+    }
+
+    cards.value = await response.json();
+  } catch (error) {
+    console.error("Не удалось загрузить комнаты:", error);
+  }
+};
+
 onMounted(() => {
   fetchRooms();
 });
@@ -87,8 +121,10 @@ const openRoom = (id: number) => {
   router.push(`/room/${id}`);
 };
 
+const createNewRoom = () => {
+  router.push('/create');
+};
 </script>
-
 
 <style scoped>
 /* --- Сетка для карточек (Grid) --- */
@@ -193,6 +229,70 @@ const openRoom = (id: number) => {
   font-size: 13px;
   color: var(--t-gray-text);
   font-weight: 400;
+}
+
+/* Empty State — в стиле Т-Банка */
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.empty-content {
+  max-width: 360px;
+}
+
+.empty-emoji {
+  font-size: 92px;
+  margin-bottom: 24px;
+  line-height: 1;
+}
+
+.empty-content h3 {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--t-black);
+  margin: 0 0 12px 0;
+}
+
+.empty-content p {
+  font-size: 17px;
+  color: var(--t-gray-text);
+  line-height: 1.4;
+  margin-bottom: 32px;
+}
+
+/* Кнопка в стиле Т-Банка */
+.create-btn {
+  background: var(--t-yellow);
+  color: var(--t-black);
+  font-weight: 700;
+  font-size: 17px;
+  padding: 16px 32px;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(255, 221, 45, 0.3);
+}
+
+.create-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(255, 221, 45, 0.4);
+}
+
+.create-btn:active {
+  transform: scale(0.96);
+}
+
+/* Темная тема */
+@media (prefers-color-scheme: dark) {
+  .empty-content h3 {
+    color: var(--t-white);
+  }
 }
 
 /* --- Адаптация под темную тему --- */

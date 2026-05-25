@@ -2,7 +2,7 @@ from fastapi import Depends, HTTPException, status
 from datetime import datetime, timedelta, timezone
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
-from sqlalchemy import select
+from sqlalchemy import select, insert
 import os
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,3 +84,40 @@ async def login(
     
     access_token = create_access_token(data={"sub": user.email, "user_id": user.user_id})
     return {"access_token": access_token, "token_type": "bearer"}
+
+@router.post("/register", status_code=status.HTTP_201_CREATED)
+async def register(
+    user_data: schemas.UserRegister,
+    db: AsyncSession = Depends(get_db)
+):
+    # Проверка email
+    if await db.scalar(select(1).where(models.User.email == user_data.email)):
+        raise HTTPException(400, "Пользователь с таким email уже существует")
+    
+    # Проверка username
+    if await db.scalar(select(1).where(models.User.username == user_data.username)):
+        raise HTTPException(400, "Пользователь с таким именем уже существует")
+
+    hashed_password = pwd_context.hash(user_data.password)
+
+    query = insert(models.User).values(
+        username=user_data.username,
+        email=user_data.email,
+        password_hash=hashed_password
+    ).returning(models.User.user_id, models.User.username, models.User.email)
+
+    result = await db.execute(query)
+    await db.commit()
+    
+    user = result.mappings().one()
+
+    access_token = create_access_token(
+        data={"sub": user.email, "user_id": user.user_id}
+    )
+
+    return {
+        "message": "Регистрация успешна",
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": dict(user)
+    }

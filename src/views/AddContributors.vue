@@ -96,6 +96,7 @@
 </template>
 
 <script setup lang="ts">
+import { API_URL } from '@/utils/ip_get';
 import { ref, computed, watch } from 'vue';
 
 // === Props ===
@@ -216,33 +217,22 @@ const selectAll = () => {
   }
 };
 
+// Внутри <script setup> модалки
 const submitForm = async () => {
   if (!isFormValid.value) return;
   
-  isSubmitting.value = true;
-  
-  try {
-    const payload: ContributionPayload = {
-      room_id: props.roomId,
-      category: form.value.category.trim(),
-      amount: form.value.amount!,
-      payer_id: form.value.payerId,
-      beneficiary_ids: form.value.beneficiaryIds,
-      ...(form.value.comment.trim() && { comment: form.value.comment.trim() })
-    };
-    
-    // TODO: Вызов API
-    // await api.post(`/api/rooms/${props.roomId}/budget/contributions`, payload);
-    
-    emit('submitted', payload);
-    close();
-    
-  } catch (error) {
-    console.error('Failed to add contribution:', error);
-    // Опционально: emit('error', error);
-  } finally {
-    isSubmitting.value = false;
-  }
+  // Просто формируем объект и отправляем его родителю
+  const payload: ContributionPayload = {
+    room_id: props.roomId,
+    category: form.value.category.trim(),
+    amount: form.value.amount!,
+    payer_id: form.value.payerId,
+    beneficiary_ids: form.value.beneficiaryIds,
+    ...(form.value.comment.trim() && { comment: form.value.comment.trim() })
+  };
+
+  emit('submitted', payload);
+  close();
 };
 
 // Сброс формы при повторном открытии (если нужно)

@@ -41,7 +41,7 @@ __screenshots__/
 backend/__pycache__/
 /.env
 src/utils/ip_get.ts
-
+отчеты
 /android/build/
 /android/app/build/
 /android/app/src/main/assets/public/

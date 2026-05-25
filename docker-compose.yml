@@ -44,12 +44,13 @@ services:
 
   tunnel:
     image: cloudflare/cloudflared:latest
-    command: tunnel --url http://api:8000 --protocol http2 # Туннель обращается к сервису 'backend' внутри сети Docker
-    depends_on:
-      - api
+    command: tunnel --no-autoupdate --url http://host.docker.internal:5173 --protocol http2
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - project_t-network
-      
+
+
 volumes:
   projects_data:
 

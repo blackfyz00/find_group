@@ -12,10 +12,22 @@ export interface CategorySummary {
   color: string;
 }
 
+export interface RawContribution {
+  id: number;
+  room_id: number;
+  user_id: number;
+  amount: number;
+  category: string | null;
+  comment: string | null;
+  beneficiary_ids: number[];
+  created_at: string; // ISO дата
+}
+
 export interface BudgetBreakdown {
   budget: BudgetInfo;
   contributions: Contribution[];
   categories_summary?: CategorySummary[];
+  raw_contributions: RawContribution[];
 }
 
 export interface Contribution {

@@ -38,7 +38,7 @@
           type="password" 
           id="password" 
           v-model="password" 
-          placeholder="••••••••" 
+          placeholder="password" 
           required
           :class="{ 'input-error': hasError }"
         />
@@ -50,7 +50,7 @@
 
       <p class="register-link">
         Нет аккаунта? 
-        <a href="#" class="link">Зарегистрироваться</a>
+        <router-link to="/register" class="link">Зарегистрироваться</router-link>
       </p>
     </form>
   </div>
@@ -76,11 +76,7 @@ const handleLogin = async () => {
   isShaking.value = false; 
 
   try {
-    // const apiUrl = `${API_URL}:8000`;
     const apiUrl = `${API_URL}`;
-
-    // Эмуляция задержки сети (для теста)
-    await new Promise(r => setTimeout(r, 500));
 
     const response = await fetch(`${apiUrl}/login`, {
       method: 'POST',
