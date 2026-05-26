@@ -42,13 +42,13 @@ services:
     networks:
       - project_t-network
 
-  tunnel:
-    image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate --url http://host.docker.internal:5173 --protocol http2
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    networks:
-      - project_t-network
+  # tunnel:
+  #   image: cloudflare/cloudflared:latest
+  #   command: tunnel --no-autoupdate --url http://host.docker.internal:5173 --protocol http2
+  #   extra_hosts:
+  #     - "host.docker.internal:host-gateway"
+  #   networks:
+  #     - project_t-network
 
 
 volumes:

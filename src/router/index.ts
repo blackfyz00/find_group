@@ -5,6 +5,7 @@ import Room from '@/views/room.vue'
 import Circle from '@/views/Circle.vue'
 import AuthPage from '@/views/AuthPage.vue'
 import CreateRoom from '@/views/CreateRoom.vue'
+import SettingsPage from '@/views/SettingsPage.vue'
 import RegisterPage from '@/views/RegisterPage.vue'
 
 
@@ -25,6 +26,11 @@ const routes: RouteRecordRaw[] = [
     path: '/register',
     name: 'register',
     component: RegisterPage
+  },
+  {
+    path: '/settings',
+    name: 'settings',
+    component: SettingsPage
   }
 ]
 
